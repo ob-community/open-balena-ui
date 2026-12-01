@@ -19,13 +19,17 @@ import {
   required,
   useUnique,
 } from 'react-admin';
+import FleetFilterInput from '../ui/FleetFilterInput';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
 import VarNameInput from '../ui/VarNameInput';
 
 const uniqueIssueMessage = 'This ConfigVar is already present for this Fleet';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,application/app name@ilike' alwaysOn />];
+const searchFilters = [
+  <SearchInput key='search' source='#name,value,application/app name@ilike' alwaysOn />,
+  <FleetFilterInput key='fleet' alwaysOn />,
+];
 
 export const FleetConfigVarList: React.FC = () => {
   return (

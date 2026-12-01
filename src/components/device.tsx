@@ -52,6 +52,8 @@ import ConnectionLastConnected from '../ui/ConnectionLastConnected';
 import DeviceListRefresh, { useDeviceListImageInstalls, VisibleDeviceDatagridRow } from '../ui/DeviceListRefresh';
 import { steadyDeviceRefreshMs } from '../lib/deviceRefresh';
 import { DeviceRefreshContext } from '../ui/DeviceRefreshContext';
+import FleetFilterInput from '../ui/FleetFilterInput';
+import { FLEET_FILTER } from '../lib/deviceListLink';
 
 const isPinnedOnRelease = versions.resource('isPinnedOnRelease', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 const applicationClass = versions.optionalField('applicationIsOfClass', environment.REACT_APP_OPEN_BALENA_API_VERSION);
@@ -213,6 +215,8 @@ const ExtendedPagination: React.FC<PaginationProps> = ({
 // Standard react-admin filters array (like apiKey.tsx pattern)
 const deviceFilters = [
   <SearchInput source='#uuid,device name,status@ilike' alwaysOn key='search' />,
+  // same filter key as the structured filter's fleet, so both show and edit the same selection
+  <FleetFilterInput source={FLEET_FILTER} alwaysOn key='fleet' />,
   <DeviceStructuredFilter alwaysOn key='structured' />,
 ];
 

@@ -19,12 +19,16 @@ import {
   required,
   useUnique,
 } from 'react-admin';
+import FleetFilterInput from '../ui/FleetFilterInput';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 
 const uniqueIssueMessage = 'This Tag is already present for this Fleet';
 
-const searchFilters = [<SearchInput key='search' source='#tag key,value,application/app name@ilike' alwaysOn />];
+const searchFilters = [
+  <SearchInput key='search' source='#tag key,value,application/app name@ilike' alwaysOn />,
+  <FleetFilterInput key='fleet' alwaysOn />,
+];
 
 export const FleetTagList: React.FC = () => {
   return (

@@ -2,7 +2,6 @@ import { useTheme } from '@mui/material';
 import * as React from 'react';
 import {
   Create,
-  CreateButton,
   Datagrid,
   DatagridBody,
   ExportButton,
@@ -31,6 +30,7 @@ import {
   PaginationProps,
   ListProps,
 } from 'react-admin';
+import type { SimpleFormProps } from 'react-admin';
 import { v4 as uuidv4 } from 'uuid';
 import { useCreateDevice, useSetServicesForNewDevice } from '../lib/device';
 import CopyChip from '../ui/CopyChip';
@@ -54,6 +54,7 @@ import { steadyDeviceRefreshMs } from '../lib/deviceRefresh';
 import { DeviceRefreshContext } from '../ui/DeviceRefreshContext';
 import FleetFilterInput from '../ui/FleetFilterInput';
 import { FLEET_FILTER } from '../lib/deviceListLink';
+import { CreateDialogButton } from '../ui/FormDialog';
 
 const isPinnedOnRelease = versions.resource('isPinnedOnRelease', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 const applicationClass = versions.optionalField('applicationIsOfClass', environment.REACT_APP_OPEN_BALENA_API_VERSION);
@@ -222,40 +223,49 @@ const deviceFilters = [
 
 // Custom actions with styled FilterButton for saved queries feature
 // Note: This is a bit of a hack, but it works for now.
-const DeviceListActions = () => (
-  <TopToolbar
-    sx={{
-      // Target the FilterButton using its add-filter class
-      '& .add-filter': {
-        // Hide original icon and replace with bookmark icon
-        '& .MuiButton-startIcon': {
-          '& svg': {
-            display: 'none',
+const DeviceListActions = () => {
+  const createDevice = useCreateDevice();
+  const setServicesForNewDevice = useSetServicesForNewDevice();
+  return (
+    <TopToolbar
+      sx={{
+        // Target the FilterButton using its add-filter class
+        '& .add-filter': {
+          // Hide original icon and replace with bookmark icon
+          '& .MuiButton-startIcon': {
+            '& svg': {
+              display: 'none',
+            },
+            '&::before': {
+              content: '""',
+              display: 'block',
+              width: '18px',
+              height: '18px',
+              mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z'/%3E%3C/svg%3E")`,
+              maskSize: 'contain',
+              backgroundColor: 'currentColor',
+            },
           },
-          '&::before': {
-            content: '""',
-            display: 'block',
-            width: '18px',
-            height: '18px',
-            mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z'/%3E%3C/svg%3E")`,
-            maskSize: 'contain',
-            backgroundColor: 'currentColor',
+          // Hide original text - the text is directly in the button
+          'fontSize': 0,
+          '&::after': {
+            content: '"Save Filters"',
+            fontSize: '0.8125rem',
           },
         },
-        // Hide original text - the text is directly in the button
-        'fontSize': 0,
-        '&::after': {
-          content: '"Save Filters"',
-          fontSize: '0.8125rem',
-        },
-      },
-    }}
-  >
-    <FilterButton />
-    <CreateButton />
-    <ExportButton />
-  </TopToolbar>
-);
+      }}
+    >
+      <FilterButton />
+      <CreateDialogButton
+        title='Create Device'
+        form={<DeviceCreateForm />}
+        transform={createDevice}
+        onSaved={setServicesForNewDevice}
+      />
+      <ExportButton />
+    </TopToolbar>
+  );
+};
 
 export const DeviceList: React.FC<ListProps<any>> = (props) => {
   return (
@@ -322,6 +332,78 @@ export const DeviceList: React.FC<ListProps<any>> = (props) => {
   );
 };
 
+// Shared by the create page and the create popup of the device list.
+const DeviceCreateForm: React.FC<Omit<SimpleFormProps, 'children'>> = (props) => (
+  <SimpleForm {...props}>
+    <Row>
+      <TextInput
+        label='UUID'
+        source='uuid'
+        defaultValue={uuidv4().replace(/-/g, '').toLowerCase()}
+        validate={required()}
+        size='large'
+        readOnly={true}
+      />
+
+      <TextInput label='Device Name' source='device name' validate={required()} size='large' />
+    </Row>
+
+    <TextInput label='Note' source='note' size='large' fullWidth={true} />
+
+    <Row>
+      <ReferenceInput
+        label='Device Type'
+        source='is of-device type'
+        reference='device type'
+        target='id'
+        perPage={1000}
+        sort={{ field: 'slug', order: 'ASC' }}
+      >
+        <SelectInput optionText='slug' optionValue='id' validate={required()} size='large' />
+      </ReferenceInput>
+
+      <ReferenceInput label='Managed by Device' source='is managed by-device' reference='device' target='id' allowEmpty>
+        <SelectInput optionText='device name' optionValue='id' size='large' />
+      </ReferenceInput>
+    </Row>
+
+    <Row>
+      <ReferenceInput
+        label='Fleet'
+        source='belongs to-application'
+        reference='application'
+        target='id'
+        perPage={1000}
+        sort={{ field: 'app name', order: 'ASC' }}
+        filter={applicationClass ? { [applicationClass]: 'fleet' } : {}}
+      >
+        <SelectInput optionText='app name' optionValue='id' validate={required()} size='large' />
+      </ReferenceInput>
+
+      <FormDataConsumer>
+        {({ formData, ...rest }) =>
+          formData['belongs to-application'] && (
+            <ReferenceInput
+              label='Target Release'
+              source={isPinnedOnRelease}
+              reference='release'
+              target='id'
+              filter={{ 'belongs to-application': formData['belongs to-application'] }}
+              perPage={1000}
+              sort={{ field: 'id', order: 'DESC' }}
+              allowEmpty
+            >
+              <SelectInput label='Target Release' optionText={(o) => getSemver(o)} optionValue='id' />
+            </ReferenceInput>
+          )
+        }
+      </FormDataConsumer>
+    </Row>
+
+    <SelectOperatingSystem label='Target OS' source='should be operated by-release' />
+  </SimpleForm>
+);
+
 export const DeviceCreate: React.FC = () => {
   const createDevice = useCreateDevice();
   const setServicesForNewDevice = useSetServicesForNewDevice();
@@ -334,80 +416,7 @@ export const DeviceCreate: React.FC = () => {
 
   return (
     <Create title='Create Device' transform={createDevice} mutationOptions={{ onSuccess }}>
-      <SimpleForm>
-        <Row>
-          <TextInput
-            label='UUID'
-            source='uuid'
-            defaultValue={uuidv4().replace(/-/g, '').toLowerCase()}
-            validate={required()}
-            size='large'
-            readOnly={true}
-          />
-
-          <TextInput label='Device Name' source='device name' validate={required()} size='large' />
-        </Row>
-
-        <TextInput label='Note' source='note' size='large' fullWidth={true} />
-
-        <Row>
-          <ReferenceInput
-            label='Device Type'
-            source='is of-device type'
-            reference='device type'
-            target='id'
-            perPage={1000}
-            sort={{ field: 'slug', order: 'ASC' }}
-          >
-            <SelectInput optionText='slug' optionValue='id' validate={required()} size='large' />
-          </ReferenceInput>
-
-          <ReferenceInput
-            label='Managed by Device'
-            source='is managed by-device'
-            reference='device'
-            target='id'
-            allowEmpty
-          >
-            <SelectInput optionText='device name' optionValue='id' size='large' />
-          </ReferenceInput>
-        </Row>
-
-        <Row>
-          <ReferenceInput
-            label='Fleet'
-            source='belongs to-application'
-            reference='application'
-            target='id'
-            perPage={1000}
-            sort={{ field: 'app name', order: 'ASC' }}
-            filter={applicationClass ? { [applicationClass]: 'fleet' } : {}}
-          >
-            <SelectInput optionText='app name' optionValue='id' validate={required()} size='large' />
-          </ReferenceInput>
-
-          <FormDataConsumer>
-            {({ formData, ...rest }) =>
-              formData['belongs to-application'] && (
-                <ReferenceInput
-                  label='Target Release'
-                  source={isPinnedOnRelease}
-                  reference='release'
-                  target='id'
-                  filter={{ 'belongs to-application': formData['belongs to-application'] }}
-                  perPage={1000}
-                  sort={{ field: 'id', order: 'DESC' }}
-                  allowEmpty
-                >
-                  <SelectInput label='Target Release' optionText={(o) => getSemver(o)} optionValue='id' />
-                </ReferenceInput>
-              )
-            }
-          </FormDataConsumer>
-        </Row>
-
-        <SelectOperatingSystem label='Target OS' source='should be operated by-release' />
-      </SimpleForm>
+      <DeviceCreateForm />
     </Create>
   );
 };

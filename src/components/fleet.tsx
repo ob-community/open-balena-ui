@@ -27,6 +27,7 @@ import {
   ToolbarProps,
   Link,
 } from 'react-admin';
+import type { SimpleFormProps } from 'react-admin';
 import { Chip } from '@mui/material';
 import SwitchAccessShortcutIcon from '@mui/icons-material/SwitchAccessShortcut';
 import { useParams } from 'react-router';
@@ -41,6 +42,7 @@ import versions from '../versions';
 import environment from '../lib/reactAppEnv';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
 import { deviceListPathForFleet } from '../lib/deviceListLink';
+import { DialogListActions } from '../ui/FormDialog';
 
 const applicationClass = versions.optionalField('applicationIsOfClass', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
@@ -91,7 +93,7 @@ export const FleetList: React.FC = () => {
     context != null && (!context.enforcementEnabled || context.globalAdmin || context.organizationAdmin);
 
   return (
-    <List filters={searchFilters}>
+    <List filters={searchFilters} actions={<DialogListActions title='Create Fleet' form={<FleetCreateForm />} />}>
       <Datagrid
         bulkActionButtons={<CustomBulkActionButtons />}
         rowClick={false}
@@ -149,102 +151,107 @@ export const FleetList: React.FC = () => {
   );
 };
 
-export const FleetCreate: React.FC<CreateProps> = (props) => {
+// Shared by the create page and the create popup of the fleet list.
+const FleetCreateForm: React.FC<Omit<SimpleFormProps, 'children'>> = (props) => {
   const unique = useUnique();
 
   return (
-    <Create title='Create Fleet' redirect='list' {...props}>
-      <SimpleForm>
-        <Row>
-          <TextInput source='app name' validate={[required(), minLength(4), maxLength(100), unique()]} size='large' />
-          <TextInput source='slug' validate={[required(), unique()]} size='large' />
-        </Row>
+    <SimpleForm {...props}>
+      <Row>
+        <TextInput source='app name' validate={[required(), minLength(4), maxLength(100), unique()]} size='large' />
+        <TextInput source='slug' validate={[required(), unique()]} size='large' />
+      </Row>
 
-        <TextInput
-          source='uuid'
-          defaultValue={uuidv4().replace(/-/g, '').toLowerCase()}
-          validate={[required(), minLength(32), maxLength(32)]}
-          size='large'
-          fullWidth={true}
-          readOnly={true}
-        />
+      <TextInput
+        source='uuid'
+        defaultValue={uuidv4().replace(/-/g, '').toLowerCase()}
+        validate={[required(), minLength(32), maxLength(32)]}
+        size='large'
+        fullWidth={true}
+        readOnly={true}
+      />
 
-        <Row>
-          {applicationClass ? (
-            <SelectInput
-              label='Class'
-              source={applicationClass}
-              choices={[
-                { id: 'fleet', name: 'Fleet' },
-                { id: 'app', name: 'App' },
-                { id: 'block', name: 'Block' },
-              ]}
-              defaultValue={'fleet'}
-            />
-          ) : null}
+      <Row>
+        {applicationClass ? (
+          <SelectInput
+            label='Class'
+            source={applicationClass}
+            choices={[
+              { id: 'fleet', name: 'Fleet' },
+              { id: 'app', name: 'App' },
+              { id: 'block', name: 'Block' },
+            ]}
+            defaultValue={'fleet'}
+          />
+        ) : null}
 
-          <ReferenceInput
-            label='Depends on Fleet'
-            source='depends on-application'
-            reference='application'
-            target='id'
-            allowEmpty
-          >
-            <SelectInput optionText='app name' optionValue='id' />
-          </ReferenceInput>
-        </Row>
+        <ReferenceInput
+          label='Depends on Fleet'
+          source='depends on-application'
+          reference='application'
+          target='id'
+          allowEmpty
+        >
+          <SelectInput optionText='app name' optionValue='id' />
+        </ReferenceInput>
+      </Row>
 
-        <Row>
-          <ReferenceInput
-            label='Device Type'
-            source='is for-device type'
-            reference='device type'
-            target='id'
-            perPage={1000}
-            sort={{ field: 'slug', order: 'ASC' }}
-          >
-            <SelectInput optionText='slug' optionValue='id' validate={required()} />
-          </ReferenceInput>
+      <Row>
+        <ReferenceInput
+          label='Device Type'
+          source='is for-device type'
+          reference='device type'
+          target='id'
+          perPage={1000}
+          sort={{ field: 'slug', order: 'ASC' }}
+        >
+          <SelectInput optionText='slug' optionValue='id' validate={required()} />
+        </ReferenceInput>
 
-          <ReferenceInput
-            label='Organization'
-            source='organization'
-            reference='organization'
-            target='id'
-            perPage={1000}
-            sort={{ field: 'name', order: 'ASC' }}
-          >
-            <SelectInput optionText='name' optionValue='id' validate={required()} />
-          </ReferenceInput>
+        <ReferenceInput
+          label='Organization'
+          source='organization'
+          reference='organization'
+          target='id'
+          perPage={1000}
+          sort={{ field: 'name', order: 'ASC' }}
+        >
+          <SelectInput optionText='name' optionValue='id' validate={required()} />
+        </ReferenceInput>
 
-          <ReferenceInput
-            label='Fleet Type'
-            source='application type'
-            reference='application type'
-            target='id'
-            perPage={1000}
-            sort={{ field: 'name', order: 'ASC' }}
-            defaultValue={1}
-          >
-            <SelectInput optionText='name' optionValue='id' validate={required()} />
-          </ReferenceInput>
-        </Row>
+        <ReferenceInput
+          label='Fleet Type'
+          source='application type'
+          reference='application type'
+          target='id'
+          perPage={1000}
+          sort={{ field: 'name', order: 'ASC' }}
+          defaultValue={1}
+        >
+          <SelectInput optionText='name' optionValue='id' validate={required()} />
+        </ReferenceInput>
+      </Row>
 
-        <br />
+      <br />
 
-        <Row>
-          <BooleanInput label='Track Latest Release' source='should track latest release' defaultValue={1} />
+      <Row>
+        <BooleanInput label='Track Latest Release' source='should track latest release' defaultValue={1} />
 
-          <BooleanInput label='Host' source='is host' defaultValue={0} />
+        <BooleanInput label='Host' source='is host' defaultValue={0} />
 
-          <BooleanInput label='Archived' source='is archived' defaultValue={0} />
+        <BooleanInput label='Archived' source='is archived' defaultValue={0} />
 
-          <BooleanInput label='Public' source='is public' defaultValue={0} />
-        </Row>
-      </SimpleForm>
-    </Create>
+        <BooleanInput label='Public' source='is public' defaultValue={0} />
+      </Row>
+    </SimpleForm>
   );
 };
+
+export const FleetCreate: React.FC<CreateProps> = (props) => (
+  <Create title='Create Fleet' redirect='list' {...props}>
+    <FleetCreateForm />
+  </Create>
+);
 
 const CustomToolbar: React.FC<ToolbarProps> = (props) => (
   <Toolbar {...props} style={{ justifyContent: 'space-between' }}>

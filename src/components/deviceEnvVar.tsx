@@ -5,7 +5,6 @@ import {
   Datagrid,
   DeleteButton,
   Edit,
-  EditButton,
   FunctionField,
   List,
   ReferenceField,
@@ -18,29 +17,40 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import type { SimpleFormProps } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
-import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
+import { useReturnTo } from '../ui/returnTo';
+import { DialogListActions, EditDialogButton } from '../ui/FormDialog';
+import DeviceVarsWithFleet from '../ui/DeviceVarsWithFleet';
 import VarNameInput from '../ui/VarNameInput';
 
 const searchFilters = [<SearchInput key='search' source='#name,value,device/device name@ilike' alwaysOn />];
 
 export const DeviceEnvVarList: React.FC = () => {
-  let listProps: Record<string, unknown> = {
-    title: 'Device Environment Vars',
-  };
-
+  let embeddedInDevicePage = false;
   try {
-    const showContext = useShowContext();
-    listProps = {
-      resource: 'device environment variable',
-      filter: { device: showContext.record.id },
-      actions: <ReturnListActions record={{ device: showContext.record.id }} />,
-    };
+    embeddedInDevicePage = useShowContext()?.record?.id != null;
   } catch (e) {}
 
+  // device page: own variables plus inherited fleet variables with "Override"
+  if (embeddedInDevicePage) {
+    return (
+      <DeviceVarsWithFleet
+        kind='env'
+        form={<DeviceEnvVarForm />}
+        createTitle='Create Device Environment Var'
+        editTitle='Edit Device Environment Var'
+      />
+    );
+  }
+
   return (
-    <List filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
+    <List
+      filters={searchFilters}
+      title='Device Environment Vars'
+      actions={<DialogListActions title='Create Device Environment Var' form={<DeviceEnvVarForm />} />}
+    >
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />
@@ -59,7 +69,7 @@ export const DeviceEnvVarList: React.FC = () => {
         />
 
         <Toolbar>
-          <EditButton label='' size='small' variant='outlined' state={useReturnState()} />
+          <EditDialogButton title='Edit Device Environment Var' form={<DeviceEnvVarForm />} />
           <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' redirect={false} />
         </Toolbar>
       </Datagrid>
@@ -67,52 +77,38 @@ export const DeviceEnvVarList: React.FC = () => {
   );
 };
 
+// Shared by the create/edit pages and the popups on the device page.
+const DeviceEnvVarForm: React.FC<Omit<SimpleFormProps, 'children'>> = (props) => (
+  <SimpleForm {...props}>
+    <ReferenceInput
+      source='device'
+      reference='device'
+      target='id'
+      perPage={1000}
+      sort={{ field: 'device name', order: 'ASC' }}
+    >
+      <AutocompleteInput
+        optionText='device name'
+        optionValue='id'
+        validate={required()}
+        fullWidth={true}
+        filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
+      />
+    </ReferenceInput>
+    <VarNameInput resource='device environment variable' validate={required()} />
+    <JsonValueInput label='Value' source='value' validate={required()} />
+  </SimpleForm>
+);
+
 export const DeviceEnvVarCreate: React.FC = () => (
   <Create title='Create Device Environment Var' redirect={useReturnTo()}>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <AutocompleteInput
-          optionText='device name'
-          optionValue='id'
-          validate={required()}
-          fullWidth={true}
-          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
-        />
-      </ReferenceInput>
-      <VarNameInput resource='device environment variable' validate={required()} />
-      <JsonValueInput label='Value' source='value' validate={required()} />
-    </SimpleForm>
+    <DeviceEnvVarForm />
   </Create>
 );
 
 export const DeviceEnvVarEdit: React.FC = () => (
   <Edit redirect={useReturnTo()} title='Edit Device Environment Var'>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <AutocompleteInput
-          optionText='device name'
-          optionValue='id'
-          validate={required()}
-          fullWidth={true}
-          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
-        />
-      </ReferenceInput>
-
-      <VarNameInput resource='device environment variable' validate={required()} />
-      <JsonValueInput label='Value' source='value' validate={required()} />
-    </SimpleForm>
+    <DeviceEnvVarForm />
   </Edit>
 );
 

@@ -5,7 +5,6 @@ import {
   Datagrid,
   DeleteButton,
   Edit,
-  EditButton,
   FunctionField,
   List,
   ReferenceField,
@@ -18,10 +17,12 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import type { SimpleFormProps } from 'react-admin';
 import type { ListProps } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
-import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
+import { useReturnTo } from '../ui/returnTo';
+import { DialogListActions, EditDialogButton } from '../ui/FormDialog';
 
 const searchFilters = [<SearchInput key='search' source='#tag key,value,device/device name@ilike' alwaysOn />];
 
@@ -37,13 +38,26 @@ export const DeviceTagList = () => {
         ...listProps,
         resource: 'device tag',
         filter: { device: showContext.record.id },
-        actions: <ReturnListActions record={{ device: showContext.record.id }} />,
+        actions: (
+          <DialogListActions
+            title='Create Device Tag'
+            record={{ device: showContext.record.id }}
+            form={<DeviceTagForm />}
+          />
+        ),
+        // keep the toolbar (create button with the device prefilled) when the device has none yet;
+        // react-admin's empty page has its own create button without that state
+        empty: false,
       };
     }
   } catch (error) {}
 
   return (
-    <List filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
+    <List
+      filters={searchFilters}
+      actions={<DialogListActions title='Create Device Tag' form={<DeviceTagForm />} />}
+      {...listProps}
+    >
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />
@@ -62,7 +76,7 @@ export const DeviceTagList = () => {
         />
 
         <Toolbar>
-          <EditButton label='' size='small' variant='outlined' state={useReturnState()} />
+          <EditDialogButton title='Edit Device Tag' form={<DeviceTagForm />} />
           <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' redirect={false} />
         </Toolbar>
       </Datagrid>
@@ -70,57 +84,41 @@ export const DeviceTagList = () => {
   );
 };
 
+// Shared by the create/edit pages and the popups on the device page.
+const DeviceTagForm: React.FC<Omit<SimpleFormProps, 'children'>> = (props) => (
+  <SimpleForm {...props}>
+    <ReferenceInput
+      source='device'
+      reference='device'
+      target='id'
+      perPage={1000}
+      sort={{ field: 'device name', order: 'ASC' }}
+    >
+      <AutocompleteInput
+        optionText='device name'
+        optionValue='id'
+        validate={required()}
+        fullWidth={true}
+        filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
+      />
+    </ReferenceInput>
+
+    <Row>
+      <TextInput label='Name' source='tag key' validate={required()} size='large' />
+      <TextInput label='Value' source='value' validate={required()} size='large' />
+    </Row>
+  </SimpleForm>
+);
+
 export const DeviceTagCreate: React.FC = () => (
   <Create title='Create Device Tag' redirect={useReturnTo()}>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <AutocompleteInput
-          optionText='device name'
-          optionValue='id'
-          validate={required()}
-          fullWidth={true}
-          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
-        />
-      </ReferenceInput>
-
-      <Row>
-        <TextInput label='Name' source='tag key' validate={required()} size='large' />
-        <TextInput label='Value' source='value' validate={required()} size='large' />
-      </Row>
-    </SimpleForm>
+    <DeviceTagForm />
   </Create>
 );
 
 export const DeviceTagEdit: React.FC = () => (
   <Edit redirect={useReturnTo()} title='Edit Device Tag'>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <AutocompleteInput
-          optionText='device name'
-          optionValue='id'
-          validate={required()}
-          fullWidth={true}
-          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
-        />
-      </ReferenceInput>
-
-      <Row>
-        <TextInput label='Name' source='tag key' validate={required()} size='large' />
-        <TextInput label='Value' source='value' validate={required()} size='large' />
-      </Row>
-    </SimpleForm>
+    <DeviceTagForm />
   </Edit>
 );
 

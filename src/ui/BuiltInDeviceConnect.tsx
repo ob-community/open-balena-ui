@@ -13,6 +13,7 @@ import { RemoteFileTransfer } from './RemoteFileTransfer';
 import { deviceServiceTerminalTargets, getServiceColors } from '../lib/deviceServicePresentation';
 import { useDeviceServicePresentation } from './useDeviceServicePresentation';
 import { ServiceBadge } from './ServiceBadge';
+import { useDeviceViewMaximize } from './DeviceViewMaximize';
 
 interface BuiltInDeviceConnectProps {
   record: ResourceRecord;
@@ -46,23 +47,32 @@ export const BuiltInDeviceConnect: React.FC<BuiltInDeviceConnectProps> = ({ reco
   const [tabs, setTabs] = React.useState<SessionTab[]>([{ id: 1, status: 'disconnected', label: 'Host OS' }]);
   const [active, setActive] = React.useState(1);
   const nextId = React.useRef(2);
-  const [expanded, setExpanded] = React.useState(false);
+  const [fullscreen, setFullscreen] = React.useState(false);
+  // inside the device view: maximize within the page (below the tab bar); elsewhere: fullscreen
+  const maximize = useDeviceViewMaximize();
+  const maximized = maximize?.maximized === 'terminal';
+  const expanded = maximize ? maximized : fullscreen;
+  const setExpanded = (value: boolean) => {
+    if (maximize) {
+      if (value !== maximized) maximize.toggle('terminal');
+    } else setFullscreen(value);
+  };
   const token = authProvider?.getSession().jwt ?? '';
   const deviceUuid = typeof record.uuid === 'string' ? record.uuid : '';
 
   React.useEffect(() => {
-    if (!expanded) return;
+    if (!fullscreen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key === 'Escape') setFullscreen(false);
     };
     document.addEventListener('keydown', escape);
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener('keydown', escape);
     };
-  }, [expanded]);
+  }, [fullscreen]);
   const update = React.useCallback((id: number, status: TerminalStatus, label: string) => {
     setTabs((current) =>
       current.map((tab) =>
@@ -83,13 +93,17 @@ export const BuiltInDeviceConnect: React.FC<BuiltInDeviceConnectProps> = ({ reco
   };
   return (
     <Box
-      data-remote-expanded={expanded}
+      data-remote-expanded={fullscreen}
       sx={{
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.paper',
         minWidth: 0,
-        ...(expanded ? { position: 'fixed', inset: 0, zIndex: 1400, height: '100dvh' } : { minHeight: 490 }),
+        ...(fullscreen
+          ? { position: 'fixed', inset: 0, zIndex: 1400, height: '100dvh' }
+          : maximized
+            ? { height: '100%' }
+            : { minHeight: 490 }),
       }}
     >
       <GlobalStyles
@@ -108,10 +122,10 @@ export const BuiltInDeviceConnect: React.FC<BuiltInDeviceConnectProps> = ({ reco
         <Typography variant='subtitle2' sx={{ flex: 1 }}>
           Terminal · {String(record['device name'] ?? 'Unnamed device')}
         </Typography>
-        <Tooltip title={expanded ? 'Collapse terminal' : 'Expand terminal'}>
+        <Tooltip title={expanded ? 'Restore terminal' : 'Maximize terminal'}>
           <IconButton
             size='small'
-            aria-label={expanded ? 'Collapse terminal' : 'Expand terminal'}
+            aria-label={expanded ? 'Restore terminal' : 'Maximize terminal'}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? <CloseFullscreenIcon fontSize='small' /> : <OpenInFullIcon fontSize='small' />}

@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import React from 'react';
 import { HttpError, useAuthProvider, useRecordContext } from 'react-admin';
+import { MaximizeButton, useDeviceViewMaximize } from './DeviceViewMaximize';
 import environment from '../lib/reactAppEnv';
 import { withPermissionHint } from '../lib/httpErrorMessage';
 import type { ResourceRecord } from '../types/resource';
@@ -111,6 +112,7 @@ const SourceMenu: React.FC<{ label: string; choices: DeviceLogServiceSelection[]
 };
 
 export const DeviceLogs: React.FC = () => {
+  const maximized = useDeviceViewMaximize()?.maximized === 'logs';
   const record = useRecordContext<DeviceRecord>();
   const authProvider = useAuthProvider<OpenBalenaAuthProvider>();
   const presentation = useDeviceServicePresentation(record);
@@ -270,6 +272,7 @@ export const DeviceLogs: React.FC = () => {
             </IconButton>
           </span>
         </Tooltip>
+        <MaximizeButton panel='logs' name='logs' />
       </Stack>
       <DeviceLogFilters search={search} onSearchChange={setSearch} filters={filters} onFiltersChange={setFilters} />
       {error && <Alert severity='error'>{error}</Alert>}
@@ -285,9 +288,7 @@ export const DeviceLogs: React.FC = () => {
         sx={{
           'm': 0,
           'p': 1.5,
-          'height': 'min(500px, 60vh)',
-          'minHeight': 300,
-          'maxHeight': 500,
+          ...(maximized ? { flex: 1, minHeight: 0 } : { height: 'min(500px, 60vh)', minHeight: 300, maxHeight: 500 }),
           'overflow': 'auto',
           'color': foreground,
           'backgroundColor': background,

@@ -64,6 +64,14 @@ const env = {
   get REACT_APP_OPEN_BALENA_UI_VERSION() {
     return readEnv('REACT_APP_OPEN_BALENA_UI_VERSION');
   },
+  /** base of the public device URLs, e.g. https://devices.example.com (unset: feature hidden) */
+  get REACT_APP_DEVICE_PUBLIC_URL() {
+    return readEnv('REACT_APP_DEVICE_PUBLIC_URL');
+  },
+  /** tag key that switches a device's public URL on (default: public-url) */
+  get REACT_APP_DEVICE_PUBLIC_URL_TAG() {
+    return readEnv('REACT_APP_DEVICE_PUBLIC_URL_TAG');
+  },
 };
 
 export default env;

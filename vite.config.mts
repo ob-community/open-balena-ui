@@ -12,6 +12,8 @@ const clientEnvironmentVariables = [
   'REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED',
   'REACT_APP_OPEN_BALENA_UI_URL',
   'REACT_APP_OPEN_BALENA_UI_VERSION',
+  'REACT_APP_DEVICE_PUBLIC_URL',
+  'REACT_APP_DEVICE_PUBLIC_URL_TAG',
 ];
 
 export default defineConfig(({ mode }) => {

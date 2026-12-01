@@ -20,6 +20,7 @@ import {
   useUnique,
 } from 'react-admin';
 import FleetFilterInput from '../ui/FleetFilterInput';
+import { DeviceOnlyVariables, OverridesField } from '../ui/VarOverrides';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
 import VarNameInput from '../ui/VarNameInput';
@@ -34,6 +35,7 @@ const searchFilters = [
 export const FleetEnvVarList: React.FC = () => {
   return (
     <List filters={searchFilters} title='Fleet Environment Variables'>
+      <DeviceOnlyVariables kind='env' />
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Fleet' source='application' reference='application'>
           <TextField source='app name' />
@@ -50,6 +52,8 @@ export const FleetEnvVarList: React.FC = () => {
             />
           )}
         />
+
+        <OverridesField kind='env' label='Overrides' />
 
         <Toolbar>
           <EditButton label='' size='small' variant='outlined' />

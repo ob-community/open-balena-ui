@@ -17,6 +17,7 @@ const db: Record<string, any[]> = {
   ],
   'device service environment variable': [{ 'id': 7, 'service install': 50, 'name': 'SERIAL', 'value': 'C' }],
   'device config variable': [{ id: 9, device: 10, name: 'BALENA_HOST_CONFIG_gpu_mem', value: '16' }],
+  'device tag': [{ 'id': 4, 'device': 11, 'tag key': 'public-url', 'value': 'true' }],
   'service install': [{ 'id': 50, 'device': 11, 'installs-service': 60 }],
   'service': [{ 'id': 60, 'service name': 'main' }],
   'device': [
@@ -98,5 +99,18 @@ test('device lookups are chunked to keep request URLs short', async () => {
   assert.deepEqual(
     calls.filter((c) => c.startsWith('many device ')),
     ['many device 200', 'many device 200', 'many device 50'],
+  );
+});
+
+test('tag overrides are device tags with the fleet tag key', async () => {
+  assert.equal(
+    buildODataFilter(overrideSources('tag')[0].filter(19, 'public-url')),
+    "(tag_key eq 'public-url' and device/any(x:x/belongs_to__application eq 19))",
+  );
+  assert.equal(await countOverrides(fakeProvider(), 'tag', 19, 'public-url'), 1);
+  const rows = await loadOverrides(fakeProvider(), 'tag', 19, 'public-url');
+  assert.deepEqual(
+    rows.map((r) => [r.deviceName, r.name, r.value, r.serviceName]),
+    [['cube-b', 'public-url', 'true', null]],
   );
 });

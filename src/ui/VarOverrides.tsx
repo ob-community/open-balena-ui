@@ -57,7 +57,7 @@ export const OverridesBadge: React.FC<{ count: number; onClick: () => void }> = 
     </Tooltip>
   ) : null;
 
-/** List column for fleet env/config variables: number of device overrides of the row's variable. */
+/** List column for fleet env/config variables and fleet tags: number of device overrides of the row. */
 export const OverridesField: React.FC<{ kind: FleetVarKind; label?: string }> = ({ kind }) => {
   const record = useRecordContext<Record<string, any>>();
   const dp = useOverridesProvider();
@@ -115,7 +115,13 @@ export const OverridesDialog: React.FC<{
     <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth onClick={(event) => event.stopPropagation()}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         Overrides of{' '}
-        {name ? <Chip label={name} size='small' sx={{ fontFamily: 'monospace', fontSize: 16 }} /> : 'fleet variables'}
+        {name ? (
+          <Chip label={name} size='small' sx={{ fontFamily: 'monospace', fontSize: 16 }} />
+        ) : kind === 'tag' ? (
+          'fleet tags'
+        ) : (
+          'fleet variables'
+        )}
         <Box sx={{ flex: 1 }} />
         <IconButton aria-label='close' onClick={onClose}>
           <CloseIcon />
@@ -150,7 +156,7 @@ export const OverridesDialog: React.FC<{
                     <TableCell>Device name</TableCell>
                     <TableCell>Device UUID</TableCell>
                     {withServices ? <TableCell>Service name</TableCell> : null}
-                    <TableCell>Name</TableCell>
+                    <TableCell>{kind === 'tag' ? 'Tag key' : 'Name'}</TableCell>
                     <TableCell>Value</TableCell>
                   </TableRow>
                 </TableHead>
@@ -254,7 +260,7 @@ export const DeviceOnlyVariables: React.FC<{ kind: FleetVarKind; filterKey?: str
     <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
       {!requested ? (
         <Button size='small' variant='outlined' startIcon={<DevicesIcon />} onClick={() => setRequested(true)}>
-          Show variables only set on devices
+          {kind === 'tag' ? 'Show tags only set on devices' : 'Show variables only set on devices'}
         </Button>
       ) : isPending ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -286,7 +292,9 @@ export const DeviceOnlyVariables: React.FC<{ kind: FleetVarKind; filterKey?: str
             </Table>
           ) : (
             <Typography variant='body2' color='text.secondary'>
-              None - every device variable of this fleet also exists as a fleet variable.
+              {kind === 'tag'
+                ? 'None - every device tag of this fleet also exists as a fleet tag.'
+                : 'None - every device variable of this fleet also exists as a fleet variable.'}
             </Typography>
           )}
           <OverridesDialog

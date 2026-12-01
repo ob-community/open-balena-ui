@@ -20,6 +20,7 @@ import {
   useUnique,
 } from 'react-admin';
 import FleetFilterInput from '../ui/FleetFilterInput';
+import { DeviceOnlyVariables, OverridesField } from '../ui/VarOverrides';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 
@@ -33,6 +34,7 @@ const searchFilters = [
 export const FleetTagList: React.FC = () => {
   return (
     <List filters={searchFilters} title='Fleet Tags'>
+      <DeviceOnlyVariables kind='tag' />
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Fleet' source='application' reference='application'>
           <TextField source='app name' />
@@ -49,6 +51,8 @@ export const FleetTagList: React.FC = () => {
             />
           )}
         />
+
+        <OverridesField kind='tag' label='Overrides' />
 
         <Toolbar>
           <EditButton label='' size='small' variant='outlined' />

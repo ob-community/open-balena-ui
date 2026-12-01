@@ -1,16 +1,19 @@
-// Device-level overrides of fleet variables, like balenaCloud's "Overrides of <NAME>" view.
+// Device-level overrides of fleet variables and tags, like balenaCloud's "Overrides of <NAME>" view.
 //
 // A fleet environment variable can be overridden per device (device environment variable) and
 // per device + service (device service environment variable); a fleet configuration variable per
-// device (device config variable). These helpers count and load such overrides for one fleet.
+// device (device config variable); a fleet tag by a device tag with the same key. These helpers
+// count and load such overrides for one fleet.
 
-export type FleetVarKind = 'env' | 'config';
+export type FleetVarKind = 'env' | 'config' | 'tag';
 
 /** Fleet-level resource and its name field for each kind. */
 export const fleetResource = (kind: FleetVarKind): { resource: string; nameField: string } =>
-  kind === 'config'
-    ? { resource: 'application config variable', nameField: 'name' }
-    : { resource: 'application environment variable', nameField: 'name' };
+  kind === 'tag'
+    ? { resource: 'application tag', nameField: 'tag key' }
+    : kind === 'config'
+      ? { resource: 'application config variable', nameField: 'name' }
+      : { resource: 'application environment variable', nameField: 'name' };
 
 export interface VarOverride {
   /** `${resource}:${id}` - unique across the merged resources */
@@ -28,7 +31,7 @@ export interface VarOverride {
 
 interface Source {
   resource: string;
-  /** field holding the variable name */
+  /** field holding the variable name / tag key */
   nameField: string;
   /** filter for overrides of `name` (or of every name) in fleet `fleetId` */
   filter: (fleetId: number, name?: string) => Record<string, unknown>;
@@ -45,20 +48,22 @@ const perDevice = (resource: string, nameField = 'name'): Source => ({
 });
 
 export const overrideSources = (kind: FleetVarKind): Source[] =>
-  kind === 'config'
-    ? [perDevice('device config variable')]
-    : [
-        perDevice('device environment variable'),
-        {
-          resource: 'device service environment variable',
-          nameField: 'name',
-          filter: (fleetId, name) => ({
-            ...(name ? { name } : {}),
-            'service install@any': { 'device/belongs to-application': fleetId },
-          }),
-          perService: true,
-        },
-      ];
+  kind === 'tag'
+    ? [perDevice('device tag', 'tag key')]
+    : kind === 'config'
+      ? [perDevice('device config variable')]
+      : [
+          perDevice('device environment variable'),
+          {
+            resource: 'device service environment variable',
+            nameField: 'name',
+            filter: (fleetId, name) => ({
+              ...(name ? { name } : {}),
+              'service install@any': { 'device/belongs to-application': fleetId },
+            }),
+            perService: true,
+          },
+        ];
 
 /** Minimal data provider surface used here (react-admin's DataProvider fits). */
 export interface OverridesDataProvider {

@@ -25,6 +25,7 @@ import {
   RecordContextProvider,
   CreateProps,
   ToolbarProps,
+  Link,
 } from 'react-admin';
 import { Chip } from '@mui/material';
 import SwitchAccessShortcutIcon from '@mui/icons-material/SwitchAccessShortcut';
@@ -39,6 +40,7 @@ import TargetReleaseTooltip from '../ui/TargetReleaseTooltip';
 import versions from '../versions';
 import environment from '../lib/reactAppEnv';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
+import { deviceListPathForFleet } from '../lib/deviceListLink';
 
 const applicationClass = versions.optionalField('applicationIsOfClass', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
@@ -103,7 +105,15 @@ export const FleetList: React.FC = () => {
           },
         }}
       >
-        <TextField label='Name' source='app name' />
+        <FunctionField
+          label='Name'
+          source='app name'
+          render={(record) => (
+            <Link to={deviceListPathForFleet(record.id)} title='Show the devices of this fleet'>
+              {record['app name']}
+            </Link>
+          )}
+        />
 
         <ReferenceField
           label='Organization'

@@ -488,6 +488,35 @@ const createCustomTheme = (mode: PaletteMode) => {
         },
       },
 
+      // react-admin's PasswordInput hardcodes size="small", which made password fields shorter than
+      // every other input next to them (login, user forms). Render them like regular inputs.
+      RaPasswordInput: {
+        styleOverrides: {
+          root: {
+            // one class more specific than MuiOutlinedInput's '&.MuiInputBase-sizeSmall' below
+            '& .MuiInputBase-root.MuiInputBase-sizeSmall': {
+              height: 48,
+              fontSize: 16,
+              input: {
+                padding: '14px 16px',
+                fontSize: 16,
+              },
+            },
+          },
+        },
+      },
+
+      // Login form: inputs span the card like the sign-in button (equal margins on both sides).
+      RaLoginForm: {
+        styleOverrides: {
+          root: {
+            '& .MuiFormControl-root': {
+              width: '100%',
+            },
+          },
+        },
+      },
+
       MuiOutlinedInput: {
         styleOverrides: {
           notchedOutline: {

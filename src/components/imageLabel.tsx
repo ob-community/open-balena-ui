@@ -6,7 +6,6 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
   ReferenceField,
   SearchInput,
   SimpleForm,
@@ -15,6 +14,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import ReleaseImageInput from '../ui/ReleaseImageInput';
 import Row from '../ui/Row';

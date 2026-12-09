@@ -5,7 +5,6 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   SearchInput,
   SimpleForm,
   TextField,
@@ -13,6 +12,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useModifyRole } from '../lib/role';
 import ManagePermissions from '../ui/ManagePermissions';
 

@@ -5,7 +5,6 @@ import {
   Datagrid,
   DateField,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceManyCount,
   ReferenceManyField,
@@ -16,6 +15,7 @@ import {
   useDataProvider,
   useListContext,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { FunctionFieldProps, RaRecord } from 'react-admin';
 import DeleteReleaseButton from '../ui/DeleteReleaseButton';
 import SemVerTextField from '../ui/SemVerTextField';
@@ -50,10 +50,17 @@ const TagChipField: React.FC = (props) => {
 
 // Bulk action buttons do not receive the selection as a prop in react-admin 5; read it from the
 // list context (as the device list does), otherwise the bulk Delete button never enables.
-const ReleaseBulkActionButtons: React.FC = () => {
+const ReleaseBulkActionButtons: React.FC<{ disabled?: boolean }> = ({ disabled }) => {
   const { selectedIds } = useListContext();
   return (
-    <DeleteReleaseButton size='small' context={useDataProvider()} selectedIds={selectedIds} redirect={false}>
+    <DeleteReleaseButton
+      size='small'
+      variant='outlined'
+      disabled={disabled}
+      context={useDataProvider()}
+      selectedIds={selectedIds}
+      redirect={false}
+    >
       Delete
     </DeleteReleaseButton>
   );
@@ -61,7 +68,11 @@ const ReleaseBulkActionButtons: React.FC = () => {
 
 export const ReleaseList: React.FC = () => {
   return (
-    <List filters={releaseFilters} sort={{ field: 'version', order: 'DESC' }}>
+    <List
+      filters={releaseFilters}
+      sort={{ field: 'version', order: 'DESC' }}
+      bulkActions={<ReleaseBulkActionButtons />}
+    >
       <Datagrid size='medium' rowClick={false} bulkActionButtons={<ReleaseBulkActionButtons />}>
         <ReferenceField label='Fleet' source='belongs to-application' reference='application' sortable={false}>
           <TextField source='app name' />

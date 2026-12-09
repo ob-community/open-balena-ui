@@ -379,3 +379,15 @@ test('buildODataFilter searches related records through any lambdas', () => {
     "service_install/any(x0:x0/device/any(x1:contains(tolower(x1/device_name),'abc')))",
   );
 });
+
+test('buildODataFilter expands only known named device predicates', () => {
+  assert.equal(
+    buildODataFilter({ 'update pending@named': ['supervisor', 'bogus'] }),
+    '((should_be_managed_by__release ne null) and (supervisor_version ne should_be_managed_by__release/raw_version))',
+  );
+  assert.equal(buildODataFilter({ 'update pending@named': ['bogus'] }), '');
+  assert.equal(
+    buildODataFilter({ 'overall status@in': ['configuring', 'updating'] }),
+    "(overall_status eq 'configuring' or overall_status eq 'updating')",
+  );
+});

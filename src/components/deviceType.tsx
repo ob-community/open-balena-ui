@@ -5,7 +5,6 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   ReferenceField,
   ReferenceInput,
   ReferenceManyField,
@@ -18,6 +17,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useCreateDeviceType } from '../lib/deviceType';
 import Row from '../ui/Row';
 import versions from '../versions';
@@ -34,7 +34,7 @@ export const DeviceTypeList: React.FC = () => {
   const canManage = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List filters={searchFilters} actions={canManage ? undefined : false}>
+    <List filters={searchFilters} actions={canManage ? undefined : false} bulkActions={canManage ? undefined : false}>
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canManage ? undefined : false}>
         <TextField label='Slug' source='slug' />
         <TextField label='Name' source='name' />

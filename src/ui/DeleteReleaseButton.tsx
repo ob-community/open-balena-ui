@@ -20,6 +20,8 @@ import { ConfirmationDialog } from './ConfirmationDialog';
 const isPinnedOnRelease = versions.resource('isPinnedOnRelease', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
 interface DeleteReleaseButtonProps {
+  /** disabled without a selection (list toolbars) */
+  disabled?: boolean;
   selectedIds?: Identifier[];
   context: DataProvider;
   /** Where to go after a successful delete ('list' by default); false stays on the current page. */
@@ -32,6 +34,7 @@ interface DeleteReleaseButtonProps {
 }
 
 export const DeleteReleaseButton: React.FC<DeleteReleaseButtonProps> = ({
+  disabled: disabledProp = false,
   selectedIds,
   context,
   redirect: redirectTo = 'list',
@@ -103,7 +106,14 @@ export const DeleteReleaseButton: React.FC<DeleteReleaseButtonProps> = ({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant={variant} color='error' size={size} sx={sx} disabled={disabled}>
+      <Button
+        onClick={() => setOpen(true)}
+        variant={variant}
+        color='error'
+        size={size}
+        sx={sx}
+        disabled={disabled || disabledProp}
+      >
         <DeleteIcon sx={{ mr: '4px' }} fontSize={size === 'small' ? 'small' : size === 'large' ? 'large' : 'medium'} />{' '}
         {children}
       </Button>

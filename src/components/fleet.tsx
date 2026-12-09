@@ -8,7 +8,6 @@ import {
   EditButton,
   FormDataConsumer,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   SaveButton,
@@ -26,7 +25,9 @@ import {
   CreateProps,
   ToolbarProps,
   Link,
+  TopToolbar,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { SimpleFormProps } from 'react-admin';
 import { Chip } from '@mui/material';
 import SwitchAccessShortcutIcon from '@mui/icons-material/SwitchAccessShortcut';
@@ -43,6 +44,7 @@ import environment from '../lib/reactAppEnv';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
 import { deviceListPathForFleet } from '../lib/deviceListLink';
 import { DialogListActions } from '../ui/FormDialog';
+import { FleetAddDeviceRecordButton } from '../ui/FleetAddDevice';
 
 const applicationClass = versions.optionalField('applicationIsOfClass', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
@@ -77,12 +79,10 @@ const FleetTargetReleaseCell: React.FC<{ record: Record<string, any> }> = ({ rec
   );
 };
 
-const CustomBulkActionButtons: React.FC = (props) => (
-  <React.Fragment>
-    <DeleteFleetButton size='small' {...props}>
-      Delete Selected Fleets
-    </DeleteFleetButton>
-  </React.Fragment>
+const CustomBulkActionButtons: React.FC<{ disabled?: boolean }> = (props) => (
+  <DeleteFleetButton size='small' variant='outlined' {...props}>
+    Delete
+  </DeleteFleetButton>
 );
 
 const searchFilters = [<SearchInput key='search' source='#app name,slug@ilike' alwaysOn />];
@@ -93,7 +93,11 @@ export const FleetList: React.FC = () => {
     context != null && (!context.enforcementEnabled || context.globalAdmin || context.organizationAdmin);
 
   return (
-    <List filters={searchFilters} actions={<DialogListActions title='Create Fleet' form={<FleetCreateForm />} />}>
+    <List
+      filters={searchFilters}
+      actions={<DialogListActions title='Create Fleet' form={<FleetCreateForm />} />}
+      bulkActions={<CustomBulkActionButtons />}
+    >
       <Datagrid
         bulkActionButtons={<CustomBulkActionButtons />}
         rowClick={false}
@@ -143,6 +147,7 @@ export const FleetList: React.FC = () => {
         <BooleanField label='Track Latest Rel.' source='should track latest release' />
 
         <Toolbar>
+          <FleetAddDeviceRecordButton />
           <EditButton label='' size='small' variant='outlined' />
           <DeleteFleetButton size='small' variant='outlined' />
         </Toolbar>
@@ -266,7 +271,14 @@ export const FleetEdit: React.FC = () => {
   const { id: fleetId } = useParams();
 
   return (
-    <Edit title='Edit Fleet'>
+    <Edit
+      title='Edit Fleet'
+      actions={
+        <TopToolbar>
+          <FleetAddDeviceRecordButton label='Add device' />
+        </TopToolbar>
+      }
+    >
       <SimpleForm toolbar={<CustomToolbar />}>
         <Row>
           <TextInput source='app name' validate={[required(), minLength(4), maxLength(100)]} size='large' />

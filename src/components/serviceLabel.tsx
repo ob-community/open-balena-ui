@@ -7,7 +7,6 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   SearchInput,
@@ -18,6 +17,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 

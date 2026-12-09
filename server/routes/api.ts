@@ -4,6 +4,7 @@ import adminDatabaseRoutes from './adminDatabase';
 import deviceUpdateRoutes from './deviceUpdates';
 import balenaOsRoutes from './balenaOs';
 import deviceTypeMetadataRoutes from './deviceTypeMetadata';
+import fleetImageRoutes from './fleetImage';
 
 export const createApiRouter = (remoteRouter?: Router): Router => {
   const router = Router();
@@ -19,5 +20,6 @@ export const createApiRouter = (remoteRouter?: Router): Router => {
   router.use(adminDatabaseRoutes);
   router.use(deviceUpdateRoutes);
   router.use(balenaOsRoutes);
+  router.use(fleetImageRoutes);
   return router;
 };

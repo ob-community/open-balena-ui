@@ -48,6 +48,8 @@ export default defineConfig(({ mode }) => {
         '/device-update-options': 'http://127.0.0.1:3001',
         '/device-supervisor-target': 'http://127.0.0.1:3001',
         '/balena-os': 'http://127.0.0.1:3001',
+        '/fleet-config': 'http://127.0.0.1:3001',
+        '/fleet-image': 'http://127.0.0.1:3001',
         '/remote': {
           target: 'http://127.0.0.1:3001',
           ws: true,

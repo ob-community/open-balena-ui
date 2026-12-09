@@ -7,7 +7,6 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   SearchInput,
@@ -21,6 +20,7 @@ import {
   required,
   type RaRecord,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 import type { AdminAccessContext } from '../dataProvider/openBalenaDataProvider';

@@ -6,7 +6,6 @@ import {
   Edit,
   FormDataConsumer,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   SearchInput,
@@ -18,6 +17,7 @@ import {
   required,
   useUnique,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { SimpleFormProps } from 'react-admin';
 import FleetFilterInput from '../ui/FleetFilterInput';
 import { DialogListActions, EditDialogButton } from '../ui/FormDialog';

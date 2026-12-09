@@ -6,7 +6,6 @@ import {
   DeleteButton,
   Edit,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   SearchInput,
@@ -17,6 +16,7 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { SimpleFormProps } from 'react-admin';
 import type { ListProps } from 'react-admin';
 import CopyChip from '../ui/CopyChip';

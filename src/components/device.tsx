@@ -5,10 +5,8 @@ import {
   Datagrid,
   DatagridBody,
   ExportButton,
-  FilterButton,
   FormDataConsumer,
   FunctionField,
-  List,
   Pagination,
   ReferenceField,
   ReferenceInput,
@@ -30,10 +28,13 @@ import {
   PaginationProps,
   ListProps,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { SimpleFormProps } from 'react-admin';
 import { v4 as uuidv4 } from 'uuid';
 import { useCreateDevice, useSetServicesForNewDevice } from '../lib/device';
 import CopyChip from '../ui/CopyChip';
+import { DeviceListAddDeviceButton } from '../ui/FleetAddDevice';
+import { BulkOsUpdateButton, BulkReleaseButton, BulkSupervisorUpdateButton } from '../ui/DeviceBulkActions';
 import DeleteDeviceButton, { DeleteDeviceButtonProps } from '../ui/DeleteDeviceButton';
 import DeviceConnectButton from '../ui/DeviceConnectButton';
 import DeviceServicesButton from '../ui/DeviceServicesButton';
@@ -47,6 +48,7 @@ import TargetReleaseIcon from '../ui/TargetReleaseIcon';
 import TargetReleaseTooltip from '../ui/TargetReleaseTooltip';
 import DeviceStructuredFilter from '../ui/DeviceStructuredFilter';
 import DeviceUpdateStatusIcon from '../ui/DeviceUpdateStatusIcon';
+import DeviceVersionField from '../ui/DeviceVersionField';
 import { deviceOnlineStatusField, getDeviceOverallState, isDeviceOnline, isDeviceUpdating } from '../lib/deviceStatus';
 import ConnectionLastConnected from '../ui/ConnectionLastConnected';
 import DeviceListRefresh, { useDeviceListImageInstalls, VisibleDeviceDatagridRow } from '../ui/DeviceListRefresh';
@@ -200,13 +202,20 @@ const CustomBulkActionButtons: React.FC<DeleteDeviceButtonProps> = (props) => {
   const { selectedIds } = useListContext();
 
   return (
-    <React.Fragment>
-      <DeleteDeviceButton size='small' selectedIds={selectedIds} {...props}>
-        Delete Selected Devices
-      </DeleteDeviceButton>
-    </React.Fragment>
+    <DeleteDeviceButton size='small' variant='outlined' selectedIds={selectedIds} {...props}>
+      Delete
+    </DeleteDeviceButton>
   );
 };
+
+const DeviceBulkActionButtons = (
+  <>
+    <BulkReleaseButton />
+    <BulkOsUpdateButton />
+    <BulkSupervisorUpdateButton />
+    <CustomBulkActionButtons />
+  </>
+);
 
 const ExtendedPagination: React.FC<PaginationProps> = ({
   rowsPerPageOptions = [5, 10, 25, 50, 100, 250],
@@ -221,43 +230,16 @@ const deviceFilters = [
   <DeviceStructuredFilter alwaysOn key='structured' />,
 ];
 
-// Custom actions with styled FilterButton for saved queries feature
-// Note: This is a bit of a hack, but it works for now.
+// List actions (shown in the list's "Actions" menu; Save Filters is added by AppList)
 const DeviceListActions = () => {
   const createDevice = useCreateDevice();
   const setServicesForNewDevice = useSetServicesForNewDevice();
   return (
-    <TopToolbar
-      sx={{
-        // Target the FilterButton using its add-filter class
-        '& .add-filter': {
-          // Hide original icon and replace with bookmark icon
-          '& .MuiButton-startIcon': {
-            '& svg': {
-              display: 'none',
-            },
-            '&::before': {
-              content: '""',
-              display: 'block',
-              width: '18px',
-              height: '18px',
-              mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z'/%3E%3C/svg%3E")`,
-              maskSize: 'contain',
-              backgroundColor: 'currentColor',
-            },
-          },
-          // Hide original text - the text is directly in the button
-          'fontSize': 0,
-          '&::after': {
-            content: '"Save Filters"',
-            fontSize: '0.8125rem',
-          },
-        },
-      }}
-    >
-      <FilterButton />
+    <TopToolbar>
+      <DeviceListAddDeviceButton />
       <CreateDialogButton
-        title='Create Device'
+        label='Register device'
+        title='Register Device'
         form={<DeviceCreateForm />}
         transform={createDevice}
         onSaved={setServicesForNewDevice}
@@ -273,6 +255,10 @@ export const DeviceList: React.FC<ListProps<any>> = (props) => {
       {...props}
       filters={deviceFilters}
       actions={<DeviceListActions />}
+      bulkActions={DeviceBulkActionButtons}
+      // keep the toolbar (Add device / Register device) when a fleet has no devices yet, instead
+      // of react-admin's empty page with only a generic Create button
+      empty={false}
       sort={{ field: 'connectivity', order: 'DESC' }}
       pagination={<ExtendedPagination />}
       queryOptions={{ refetchInterval: steadyDeviceRefreshMs, refetchIntervalInBackground: false }}
@@ -300,12 +286,9 @@ export const DeviceList: React.FC<ListProps<any>> = (props) => {
             <TextField source='slug' />
           </ReferenceField>
 
-          <FunctionField
-            label='OS'
-            render={(record) =>
-              record['os version'] && record['os variant'] ? `${record['os version']}-${record['os variant']}` : ''
-            }
-          />
+          <DeviceVersionField label='OS' kind='os' source='os version' />
+
+          <DeviceVersionField label='Supervisor' kind='supervisor' source='supervisor version' />
 
           <VpnLastConnectedField label='VPN last connected' source='last vpn event' sortable sortBy='last vpn event' />
 

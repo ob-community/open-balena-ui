@@ -7,7 +7,6 @@ import {
   Edit,
   FormDataConsumer,
   FunctionField,
-  List,
   ReferenceField,
   SearchInput,
   SimpleForm,
@@ -17,6 +16,7 @@ import {
   required,
   useGetManyReference,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { SimpleFormProps } from 'react-admin';
 import { useCreateDeviceServiceVar, useModifyDeviceServiceVar } from '../lib/deviceServiceVar';
 import CopyChip from '../ui/CopyChip';
@@ -28,7 +28,13 @@ import VarNameInput from '../ui/VarNameInput';
 import SelectDevice from '../ui/SelectDevice';
 import SelectDeviceService from '../ui/SelectDeviceService';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,service install/device/device name,service install/installs-service/service name@ilike' alwaysOn />];
+const searchFilters = [
+  <SearchInput
+    key='search'
+    source='#name,value,service install/device/device name,service install/installs-service/service name@ilike'
+    alwaysOn
+  />,
+];
 
 const DeviceServiceVarDatagrid: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const modifyDeviceServiceVar = useModifyDeviceServiceVar();

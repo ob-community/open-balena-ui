@@ -16,7 +16,7 @@ interface UpdateOption {
 const router = Router();
 router.use(json());
 
-const apiUrl = (): string => {
+export const apiUrl = (): string => {
   const value = process.env.REACT_APP_OPEN_BALENA_API_URL;
   if (!value) {
     throw new Error('REACT_APP_OPEN_BALENA_API_URL must be configured.');
@@ -24,10 +24,10 @@ const apiUrl = (): string => {
   return value.replace(/\/+$/, '');
 };
 
-const catalogApiUrl = (): string =>
+export const catalogApiUrl = (): string =>
   (process.env.OPEN_BALENA_OS_CATALOG_API_URL ?? 'https://api.balena-cloud.com').replace(/\/+$/, '');
 
-const odataVersion = (): 'v6' | 'v7' => {
+export const odataVersion = (): 'v6' | 'v7' => {
   const override = process.env.REACT_APP_OPEN_BALENA_ODATA_VERSION;
   if (override === 'v6' || override === '6') return 'v6';
   if (override === 'v7' || override === '7') return 'v7';
@@ -64,7 +64,7 @@ const extractRecords = (input: unknown): Array<Record<string, unknown>> => {
   return [];
 };
 
-const fetchRecords = async (
+export const fetchRecords = async (
   authorization: string,
   version: 'v6' | 'v7',
   resource: string,
@@ -94,7 +94,7 @@ const fetchCatalogRecords = async (
   return extractRecords(await response.json());
 };
 
-const parseVersion = (value: unknown): string | undefined => {
+export const parseVersion = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;
   const normalized = value
     .trim()

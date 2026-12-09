@@ -30,8 +30,28 @@ const applicationClass = versions.optionalField('applicationIsOfClass', environm
 
 export type OnlineStatus = 'all' | 'online' | 'offline';
 
+// balenaCloud's device status values ("overall status"); openBalena never reports "inactive".
+export const deviceOverallStatuses = [
+  { value: 'operational', label: 'Operational' },
+  { value: 'updating', label: 'Updating' },
+  { value: 'configuring', label: 'Configuring' },
+  { value: 'post-provisioning', label: 'Post-provisioning' },
+  { value: 'reduced-functionality', label: 'Reduced functionality' },
+  { value: 'disconnected', label: 'Disconnected' },
+] as const;
+
+export const devicePendingKinds = [
+  { value: 'release', label: 'Release' },
+  { value: 'os', label: 'Host OS' },
+  { value: 'supervisor', label: 'Supervisor' },
+] as const;
+export type PendingKind = (typeof devicePendingKinds)[number]['value'];
+
 export interface DeviceFilterState {
   onlineStatus: OnlineStatus;
+  overallStatuses: string[];
+  /** devices whose target release / OS / Supervisor is not applied yet */
+  pending: PendingKind[];
   deviceTypeId: number | null;
   fleetId: number | null;
   // May contain a special `null` sentinel value to represent that the user
@@ -45,6 +65,8 @@ export interface DeviceFilterState {
 
 export const defaultFilterState: DeviceFilterState = {
   onlineStatus: 'all',
+  overallStatuses: [],
+  pending: [],
   deviceTypeId: null,
   fleetId: null,
   releaseIds: [],
@@ -59,13 +81,13 @@ interface DeviceType {
 }
 
 interface Fleet {
-  id: number;
+  'id': number;
   'app name': string;
   'is for-device type': number;
 }
 
 interface Release {
-  id: number;
+  'id': number;
   'belongs to-application': number;
   'semver major': number;
   'semver minor': number;
@@ -73,7 +95,7 @@ interface Release {
   'semver prerelease': string;
   'semver build': string;
   'semver revision': number;
-  commit: string;
+  'commit': string;
   'created at': string;
 }
 
@@ -84,17 +106,11 @@ export interface DeviceFilterModalProps {
   currentFilters: DeviceFilterState;
 }
 
-export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
-  open,
-  onClose,
-  onApply,
-  currentFilters,
-}) => {
+export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({ open, onClose, onApply, currentFilters }) => {
   // Local state for the modal form
   const [localFilters, setLocalFilters] = useState<DeviceFilterState>(currentFilters);
 
-  const getNonNullReleaseIds = (ids: Array<number | null>): number[] =>
-    ids.filter((id): id is number => id !== null);
+  const getNonNullReleaseIds = (ids: Array<number | null>): number[] => ids.filter((id): id is number => id !== null);
 
   // Fetch device types using useGetList (cached by react-query)
   const { data: deviceTypesData, isLoading: deviceTypesLoading } = useGetList(
@@ -104,7 +120,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
       sort: { field: 'slug', order: 'ASC' },
       filter: {},
     },
-    { enabled: open }
+    { enabled: open },
   );
 
   const deviceTypes = useMemo<DeviceType[]>(
@@ -113,7 +129,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
         id: Number(dt.id),
         slug: dt.slug as string,
       })) ?? [],
-    [deviceTypesData]
+    [deviceTypesData],
   );
 
   // Search state for OS version typeahead
@@ -139,7 +155,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
       sort: { field: 'os version', order: 'ASC' },
       filter: shouldSearchOsVersions ? { 'os version@ilike': debouncedOsVersionSearch } : {},
     },
-    { enabled: open && shouldSearchOsVersions }
+    { enabled: open && shouldSearchOsVersions },
   );
 
   const osVersionOptions = useMemo<string[]>(() => {
@@ -162,12 +178,12 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
       sort: { field: 'tag key', order: 'ASC' },
       filter: { 'select@': 'id,tag key' },
     },
-    { enabled: open }
+    { enabled: open },
   );
 
   const tagKeyOptions = useMemo<string[]>(
     () => Array.from(new Set((tagKeysData ?? []).map((tag) => tag['tag key'] as string))),
-    [tagKeysData]
+    [tagKeysData],
   );
 
   // Debounce the tag value search input
@@ -191,12 +207,12 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
         'select@': 'id,value',
       },
     },
-    { enabled: open && localFilters.tagKey !== '' }
+    { enabled: open && localFilters.tagKey !== '' },
   );
 
   const tagValueOptions = useMemo<string[]>(
     () => Array.from(new Set((tagValuesData ?? []).map((tag) => tag.value as string).filter(Boolean))),
-    [tagValuesData]
+    [tagValuesData],
   );
 
   // Fetch fleets based on selected device type (cached by react-query)
@@ -215,17 +231,17 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
       sort: { field: 'app name', order: 'ASC' },
       filter: fleetsFilter,
     },
-    { enabled: open }
+    { enabled: open },
   );
 
   const fleets = useMemo<Fleet[]>(
     () =>
       fleetsData?.map((fleet) => ({
-        id: Number(fleet.id),
+        'id': Number(fleet.id),
         'app name': fleet['app name'] as string,
         'is for-device type': fleet['is for-device type'] as number,
       })) ?? [],
-    [fleetsData]
+    [fleetsData],
   );
 
   // Build releases filter based on device type and fleet selection
@@ -262,7 +278,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
       sort: { field: 'id', order: 'DESC' },
       filter: releasesFilter,
     },
-    { enabled: open }
+    { enabled: open },
   );
 
   // Track filter changes to reset pagination
@@ -345,12 +361,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
         releaseIds: releases.map((r) => r.id),
       }));
     }
-  }, [
-    open,
-    releases,
-    localFilters.releaseIds,
-    currentFilters.releaseIds,
-  ]);
+  }, [open, releases, localFilters.releaseIds, currentFilters.releaseIds]);
 
   // Filter releases based on device type and fleet selection
   const filteredReleases = useMemo(() => {
@@ -380,19 +391,13 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
     }
   }, [open, filteredReleases, localFilters.releaseIds]);
 
-  const releaseMatchesSelection = (
-    release: Release,
-    nextDeviceTypeId: number | null,
-    nextFleetId: number | null
-  ) => {
+  const releaseMatchesSelection = (release: Release, nextDeviceTypeId: number | null, nextFleetId: number | null) => {
     if (nextFleetId) {
       return release['belongs to-application'] === nextFleetId;
     }
 
     if (nextDeviceTypeId) {
-      const relevantFleetIds = fleets
-        .filter((f) => f['is for-device type'] === nextDeviceTypeId)
-        .map((f) => f.id);
+      const relevantFleetIds = fleets.filter((f) => f['is for-device type'] === nextDeviceTypeId).map((f) => f.id);
       if (relevantFleetIds.length > 0) {
         return relevantFleetIds.includes(release['belongs to-application']);
       }
@@ -403,6 +408,13 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
   };
 
   // Handlers
+  const toggleListValue = <K extends 'overallStatuses' | 'pending'>(key: K, value: DeviceFilterState[K][number]) =>
+    setLocalFilters((prev) => {
+      const current = prev[key] as string[];
+      const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+      return { ...prev, [key]: next };
+    });
+
   const handleOnlineStatusChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setLocalFilters((prev) => ({
       ...prev,
@@ -503,10 +515,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
     };
 
     // If all releases are selected, don't apply release filter (empty array = no filter)
-    if (
-      filteredReleases.length > 0 &&
-      filteredReleases.every((r) => effectiveReleaseIds.includes(r.id))
-    ) {
+    if (filteredReleases.length > 0 && filteredReleases.every((r) => effectiveReleaseIds.includes(r.id))) {
       filtersToApply.releaseIds = [];
     }
     onApply(filtersToApply);
@@ -527,9 +536,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
     return currentIds.includes(releaseId);
   };
 
-  const allReleasesSelected =
-    filteredReleases.length > 0 &&
-    filteredReleases.every((r) => isReleaseSelected(r.id));
+  const allReleasesSelected = filteredReleases.length > 0 && filteredReleases.every((r) => isReleaseSelected(r.id));
 
   const noReleasesSelected = localFilters.releaseIds.includes(null);
 
@@ -549,15 +556,56 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
               <InputLabel shrink sx={{ position: 'relative', transform: 'none', mb: 0.5 }}>
                 Online Status
               </InputLabel>
-              <RadioGroup
-                row
-                value={localFilters.onlineStatus}
-                onChange={handleOnlineStatusChange}
-              >
+              <RadioGroup row value={localFilters.onlineStatus} onChange={handleOnlineStatusChange}>
                 <FormControlLabel value='all' control={<Radio size='small' />} label='All' />
                 <FormControlLabel value='online' control={<Radio size='small' />} label='Online' />
                 <FormControlLabel value='offline' control={<Radio size='small' />} label='Offline' />
               </RadioGroup>
+            </FormControl>
+
+            {/* Device status (balenaCloud status values) */}
+            <FormControl fullWidth size='small'>
+              <InputLabel shrink sx={{ position: 'relative', transform: 'none', mb: 0.5 }}>
+                Device Status
+              </InputLabel>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
+                {deviceOverallStatuses.map((status) => (
+                  <FormControlLabel
+                    key={status.value}
+                    sx={{ width: '50%', mr: 0 }}
+                    control={
+                      <Checkbox
+                        size='small'
+                        checked={localFilters.overallStatuses.includes(status.value)}
+                        onChange={() => toggleListValue('overallStatuses', status.value)}
+                      />
+                    }
+                    label={status.label}
+                  />
+                ))}
+              </Box>
+            </FormControl>
+
+            {/* Pending updates */}
+            <FormControl fullWidth size='small'>
+              <InputLabel shrink sx={{ position: 'relative', transform: 'none', mb: 0.5 }}>
+                Update Pending
+              </InputLabel>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
+                {devicePendingKinds.map((kind) => (
+                  <FormControlLabel
+                    key={kind.value}
+                    control={
+                      <Checkbox
+                        size='small'
+                        checked={localFilters.pending.includes(kind.value)}
+                        onChange={() => toggleListValue('pending', kind.value)}
+                      />
+                    }
+                    label={kind.label}
+                  />
+                ))}
+              </Box>
             </FormControl>
 
             {/* Device Type & Fleet */}
@@ -608,23 +656,33 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
                   Running Release
                 </InputLabel>
                 <Box sx={{ display: 'flex', gap: 1 }}>
-                  <Button size='small' variant='outlined' onClick={handleSelectAllReleases} disabled={allReleasesSelected}>
+                  <Button
+                    size='small'
+                    variant='outlined'
+                    onClick={handleSelectAllReleases}
+                    disabled={allReleasesSelected}
+                  >
                     Select All
                   </Button>
-                  <Button size='small' variant='outlined' onClick={handleSelectNoneReleases} disabled={noReleasesSelected}>
+                  <Button
+                    size='small'
+                    variant='outlined'
+                    onClick={handleSelectNoneReleases}
+                    disabled={noReleasesSelected}
+                  >
                     Select None
                   </Button>
                 </Box>
               </Box>
               <Box
                 sx={(theme) => ({
-                  height: 200,
-                  overflowY: 'scroll',
-                  border: '1px solid',
-                  borderColor: theme.palette.text.disabled,
-                  borderRadius: `${theme.shape.borderRadius}px`,
-                  mt: 1,
-                  p: 1,
+                  'height': 200,
+                  'overflowY': 'scroll',
+                  'border': '1px solid',
+                  'borderColor': theme.palette.text.disabled,
+                  'borderRadius': `${theme.shape.borderRadius}px`,
+                  'mt': 1,
+                  'p': 1,
                   '&:hover': {
                     borderColor: theme.palette.text.primary,
                   },
@@ -649,7 +707,11 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
                         label={
                           <ListItemText
                             primary={getSemver(release)}
-                            secondary={release['created at'] ? 'Released on ' + new Date(release['created at']).toLocaleDateString() : ''}
+                            secondary={
+                              release['created at']
+                                ? 'Released on ' + new Date(release['created at']).toLocaleDateString()
+                                : ''
+                            }
                           />
                         }
                         sx={{ display: 'flex', width: '100%', m: 0 }}
@@ -685,9 +747,7 @@ export const DeviceFilterModal: React.FC<DeviceFilterModalProps> = ({
               inputValue={osVersionSearch}
               loading={devicesLoading}
               noOptionsText={
-                osVersionSearch.length < 3
-                  ? 'Type at least 3 characters to search'
-                  : 'No OS versions found'
+                osVersionSearch.length < 3 ? 'Type at least 3 characters to search' : 'No OS versions found'
               }
               renderInput={(params) => (
                 <TextField

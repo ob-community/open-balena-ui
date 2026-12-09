@@ -173,10 +173,38 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
   );
 };
 
+// Named device predicates that compare two fields (not expressible as `field@op: value`). Only these
+// names are accepted, so list filters never carry raw OData.
+export const DEVICE_PENDING_FILTER = 'update pending@named';
+export const devicePendingExpressions = {
+  release: '(should_be_running__release ne null) and (is_running__release ne should_be_running__release)',
+  os: '(should_be_operated_by__release ne null) and not(endswith(os_version,should_be_operated_by__release/raw_version))',
+  supervisor:
+    '(should_be_managed_by__release ne null) and (supervisor_version ne should_be_managed_by__release/raw_version)',
+} as const;
+export type DevicePendingKind = keyof typeof devicePendingExpressions;
+
+const namedFilter = (value: unknown): string | undefined => {
+  const names = (Array.isArray(value) ? value : [value]).filter(
+    (name): name is DevicePendingKind => typeof name === 'string' && name in devicePendingExpressions,
+  );
+  return names.length
+    ? group(
+        names.map((name) => `(${devicePendingExpressions[name]})`),
+        'or',
+      )
+    : undefined;
+};
+
 export const buildODataFilter = (filter: Record<string, unknown>): string => {
   const clauses: string[] = [];
   for (const [key, rawValue] of Object.entries(filter)) {
     if (rawValue === undefined) {
+      continue;
+    }
+    if (key === DEVICE_PENDING_FILTER) {
+      const named = namedFilter(rawValue);
+      if (named) clauses.push(named);
       continue;
     }
     const search = fullTextFilter(key, rawValue);
@@ -517,6 +545,18 @@ export const createODataDataProvider = (
       });
       return { data: params.ids };
     },
+    // One PATCH per chunk with an id filter instead of one request per record (bulk device actions).
+    updateManyByFilter: async (resource: string, params: { ids: Identifier[]; data: Record<string, unknown> }) => {
+      const chunkSize = 100;
+      for (let start = 0; start < params.ids.length; start += chunkSize) {
+        const chunk = params.ids.slice(start, start + chunkSize);
+        await httpClient(
+          collectionUrl(resource, { $filter: arrayComparison('id', 'in', chunk) }),
+          writeOptions('PATCH', params.data),
+        );
+      }
+      return { data: params.ids };
+    },
     delete: async (resource, params) => {
       const { json } = await httpClient(entityUrl(resource, params.id), writeOptions('DELETE'));
       const response = extractSingle(json);
@@ -545,7 +585,7 @@ export const createODataDataProvider = (
     },
   };
 
-  return provider as DataProvider;
+  return provider as DataProvider & Pick<typeof provider, 'updateManyByFilter'>;
 };
 
 export default createODataDataProvider;

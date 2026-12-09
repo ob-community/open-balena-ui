@@ -5,7 +5,6 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   SearchInput,
   SimpleForm,
   TextField,
@@ -13,6 +12,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 
 const searchFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />];
 

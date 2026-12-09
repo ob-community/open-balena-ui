@@ -2,12 +2,19 @@ import { Box, Button } from '@mui/material';
 import { ManageSearch } from '@mui/icons-material';
 import * as React from 'react';
 import { useListContext } from 'react-admin';
-import DeviceFilterModal, { DeviceFilterState } from './DeviceFilterModal';
+import DeviceFilterModal, { DeviceFilterState, devicePendingKinds, PendingKind } from './DeviceFilterModal';
+import { DEVICE_PENDING_FILTER } from '../dataProvider/odataDataProvider';
 import ActiveFilterChips from './ActiveFilterChips';
 import { deviceOnlineStatusField, getDeviceOnlineFilterValue, parseDeviceOnlineFilterValue } from '../lib/deviceStatus';
 
 const onlineStatusFilter = `${deviceOnlineStatusField}@eq`;
 const tagFilter = 'device tag@any';
+const overallStatusFilter = 'overall status@in';
+
+const stringList = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : typeof value === 'string' && value ? value.split(',') : [])
+    .map((item) => String(item).trim())
+    .filter(Boolean);
 
 // Custom filter button component
 const DeviceFilterButton: React.FC<{
@@ -71,6 +78,14 @@ export const convertToListFilters = (filters: DeviceFilterState): Record<string,
     listFilters[onlineStatusFilter] = getDeviceOnlineFilterValue(filters.onlineStatus === 'online');
   }
 
+  if (filters.overallStatuses.length > 0) {
+    listFilters[overallStatusFilter] = filters.overallStatuses;
+  }
+
+  if (filters.pending.length > 0) {
+    listFilters[DEVICE_PENDING_FILTER] = filters.pending;
+  }
+
   if (filters.deviceTypeId !== null) {
     listFilters['is of-device type@eq'] = filters.deviceTypeId;
   }
@@ -103,6 +118,8 @@ export const hasActiveStructuredFilters = (filters: DeviceFilterState): boolean 
   const releaseIds = getNonNullReleaseIds(filters.releaseIds);
   return (
     filters.onlineStatus !== 'all' ||
+    filters.overallStatuses.length > 0 ||
+    filters.pending.length > 0 ||
     filters.deviceTypeId !== null ||
     filters.fleetId !== null ||
     releaseIds.length > 0 ||
@@ -140,6 +157,10 @@ export const deriveStructuredFilters = (filterValues: Record<string, unknown>): 
 
   return {
     onlineStatus: onlineStatus as DeviceFilterState['onlineStatus'],
+    overallStatuses: stringList(filterValues[overallStatusFilter]),
+    pending: stringList(filterValues[DEVICE_PENDING_FILTER]).filter((kind): kind is PendingKind =>
+      devicePendingKinds.some((known) => known.value === kind),
+    ),
     deviceTypeId,
     fleetId,
     releaseIds,
@@ -156,6 +177,8 @@ interface DeviceStructuredFilterProps {
 
 const STRUCTURED_FILTER_KEYS = [
   onlineStatusFilter,
+  overallStatusFilter,
+  DEVICE_PENDING_FILTER,
   'is of-device type@eq',
   'belongs to-application@eq',
   'is running-release@in',
@@ -200,6 +223,12 @@ const DeviceStructuredFilter: React.FC<DeviceStructuredFilterProps> = ({
       switch (filterKey) {
         case 'onlineStatus':
           updatedFilters.onlineStatus = 'all';
+          break;
+        case 'overallStatuses':
+          updatedFilters.overallStatuses = [];
+          break;
+        case 'pending':
+          updatedFilters.pending = [];
           break;
         case 'deviceTypeId':
           updatedFilters.deviceTypeId = null;

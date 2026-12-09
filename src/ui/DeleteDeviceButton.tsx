@@ -6,6 +6,8 @@ import { useDeleteDevice, useDeleteDeviceBulk } from '../lib/device';
 import { ConfirmationDialog } from './ConfirmationDialog';
 
 export interface DeleteDeviceButtonProps {
+  /** disabled without a selection (list toolbars) */
+  disabled?: boolean;
   selectedIds?: Identifier[];
   variant?: ButtonProps['variant'];
   size?: ButtonProps['size'];
@@ -15,6 +17,7 @@ export interface DeleteDeviceButtonProps {
 }
 
 export const DeleteDeviceButton: React.FC<DeleteDeviceButtonProps> = ({
+  disabled: disabledProp = false,
   selectedIds,
   variant = 'contained',
   size,
@@ -50,7 +53,15 @@ export const DeleteDeviceButton: React.FC<DeleteDeviceButtonProps> = ({
   return (
     <>
       <Tooltip title='Delete'>
-        <Button onClick={() => setOpen(true)} variant={variant} color='error' size={size} sx={sx} style={style}>
+        <Button
+          onClick={() => setOpen(true)}
+          disabled={disabledProp}
+          variant={variant}
+          color='error'
+          size={size}
+          sx={sx}
+          style={style}
+        >
           <DeleteIcon
             sx={{ mr: '4px' }}
             fontSize={size === 'small' ? 'small' : size === 'large' ? 'large' : 'medium'}

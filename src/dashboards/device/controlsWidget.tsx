@@ -2,6 +2,8 @@ import React from 'react';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import ReplayIcon from '@mui/icons-material/Replay';
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import { Box, Button, CardActions, Typography } from '@mui/material';
 import { FunctionField, ReferenceField, TextField, useAuthProvider, useNotify, useRecordContext } from 'react-admin';
 import { OnlineField } from '../../components/device';
@@ -34,6 +36,7 @@ const styles = {
 
 type DeviceRecord = RaRecord & {
   'uuid': string;
+  'belongs to-application'?: number | string;
   'device name': string;
   'api heartbeat state'?: string;
   'is connected to vpn'?: boolean;
@@ -50,8 +53,9 @@ const ControlsWidget: React.FC = () => {
 
   const [confirmationDialog, setConfirmationDialog] = React.useState<ConfirmationDialogProps | null>(null);
 
+  // command: a Supervisor API path below /v1 (blink, reboot, shutdown) or /v2 (applications/<id>/...)
   const invokeSupervisor = React.useCallback(
-    async (device: DeviceRecord, command: string) => {
+    async (device: DeviceRecord, command: string, label: string = command) => {
       const session = authProvider?.getSession?.();
       if (!session?.jwt) {
         notify('Error: Unable to execute command without a valid session', { type: 'error' });
@@ -59,7 +63,8 @@ const ControlsWidget: React.FC = () => {
       }
 
       try {
-        const response = await fetch(`${environment.REACT_APP_OPEN_BALENA_API_URL}/supervisor/v1/${command}`, {
+        const path = command.startsWith('applications/') ? `v2/${command}` : `v1/${command}`;
+        const response = await fetch(`${environment.REACT_APP_OPEN_BALENA_API_URL}/supervisor/${path}`, {
           method: 'POST',
           body: JSON.stringify({ uuid: device.uuid }),
           headers: new Headers({
@@ -85,12 +90,12 @@ const ControlsWidget: React.FC = () => {
 
         const result = utf8decode(streamData.value);
         if (result === 'OK') {
-          notify(`Successfully executed command ${command} on device ${device['device name']}`, {
+          notify(`Successfully executed command ${label} on device ${device['device name']}`, {
             type: 'success',
           });
         }
       } catch (error) {
-        notify(`Error: Could not execute command ${command} on device ${device['device name']}`, { type: 'error' });
+        notify(`Error: Could not execute command ${label} on device ${device['device name']}`, { type: 'error' });
       }
     },
     [authProvider, notify],
@@ -182,6 +187,7 @@ const ControlsWidget: React.FC = () => {
         <FunctionField
           render={(fieldRecord: DeviceRecord) => {
             const isOffline = fieldRecord['is connected to vpn'] !== true;
+            const applicationId = fieldRecord['belongs to-application'];
 
             return (
               <>
@@ -195,6 +201,29 @@ const ControlsWidget: React.FC = () => {
                     >
                       Blink
                     </Button>
+
+                    {applicationId ? (
+                      <Button
+                        variant='outlined'
+                        size='medium'
+                        startIcon={<ReplayIcon />}
+                        onClick={() => {
+                          setConfirmationDialog({
+                            title: 'Restart Services',
+                            content:
+                              'Restart all services of this device? The containers are restarted; their data volumes are kept.',
+                            onConfirm: () =>
+                              invokeSupervisor(
+                                fieldRecord,
+                                `applications/${applicationId}/restart`,
+                                'restart services',
+                              ),
+                          });
+                        }}
+                      >
+                        Restart services
+                      </Button>
+                    ) : null}
 
                     <Button
                       variant='outlined'
@@ -225,6 +254,27 @@ const ControlsWidget: React.FC = () => {
                     >
                       Shutdown
                     </Button>
+
+                    {applicationId ? (
+                      <Button
+                        variant='outlined'
+                        color='error'
+                        size='medium'
+                        startIcon={<DeleteSweepIcon />}
+                        onClick={() => {
+                          setConfirmationDialog({
+                            title: 'Purge Data',
+                            content:
+                              "Delete all data volumes of this device's services? The services are stopped, their volumes are removed and recreated empty, then the services start again. This cannot be undone.",
+                            confirmButtonText: 'Purge data',
+                            onConfirm: () =>
+                              invokeSupervisor(fieldRecord, `applications/${applicationId}/purge`, 'purge data'),
+                          });
+                        }}
+                      >
+                        Purge data
+                      </Button>
+                    ) : null}
                   </>
                 )}
               </>

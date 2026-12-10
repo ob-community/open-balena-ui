@@ -202,6 +202,35 @@ fails, so a failed attempt does not leave a live user stripped of roles, permiss
 device, and fleet creation are global-admin-only; organization administrators may create and maintain additional keys
 only for existing fleet/device actors already in their organization scope.
 
+## Device image downloads
+
+**Add device** uses these UI server routes:
+
+| Route                           | Authorization | Purpose                                                       |
+| ------------------------------- | ------------- | ------------------------------------------------------------- |
+| `GET /fleet-image/os-versions`  | User token    | balenaOS versions a new device of the fleet can start with.   |
+| `POST /fleet-config`            | User token    | Returns a generated `config.json`.                            |
+| `POST /fleet-image`             | User token    | Generates `config.json` and starts an image job.              |
+| `GET /fleet-image/:id`          | Job ID        | Job status and base image download progress.                  |
+| `GET /fleet-image/:id/download` | Job ID        | The image with `config.json` written into its boot partition. |
+
+The first three routes require a valid login. The server first reads the fleet and its device type through
+open-balena-api with the user's token, so users can only generate configurations for fleets they can access. The
+configuration itself comes from open-balena-api's `/download-config`, which creates a new provisioning key for the
+fleet; the UI server never creates keys of its own.
+
+The last two routes are authorized by the job ID alone, so the browser can download a multi-gigabyte image through a
+plain link instead of buffering it to attach an `Authorization` header. The job ID has 256 random bits, expires after 30
+minutes, and is only returned to the user who started the job. At most 50 jobs exist at a time; further requests are
+rejected until older jobs expire. Treat the download link like the provisioning key it contains: anyone holding it
+within those 30 minutes can download an image that registers devices in the fleet. Downloads are sent with
+`Cache-Control: no-store`.
+
+All options are validated on the server: device type and version formats, Wi-Fi SSID (up to 32 characters) and
+passphrase (8 to 63 characters), poll interval (1 to 1440 minutes), a future key expiry, and at most 20 OpenSSH public
+keys. Base images are fetched only from the configured `OPEN_BALENA_OS_IMAGE_SOURCE_URL` and cached under a name
+derived from the validated device type and version.
+
 ## Deployment checklist
 
 1. Configure `OPEN_BALENA_JWT_SECRET` on the UI server.

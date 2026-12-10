@@ -1,15 +1,14 @@
 import * as React from 'react';
 import {
+  AutocompleteInput,
   Create,
   Datagrid,
   DeleteButton,
   Edit,
-  EditButton,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
-  SelectInput,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
@@ -17,25 +16,41 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import List from '../ui/AppList';
+import type { SimpleFormProps } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
+import { useReturnTo } from '../ui/returnTo';
+import { DialogListActions, EditDialogButton } from '../ui/FormDialog';
+import DeviceVarsWithFleet from '../ui/DeviceVarsWithFleet';
 import VarNameInput from '../ui/VarNameInput';
 
-export const DeviceConfigVarList: React.FC = () => {
-  let listProps: Record<string, unknown> = {
-    title: 'Device Config Vars',
-  };
+const searchFilters = [<SearchInput key='search' source='#name,value,device/device name@ilike' alwaysOn />];
 
+export const DeviceConfigVarList: React.FC = () => {
+  let embeddedInDevicePage = false;
   try {
-    const showContext = useShowContext();
-    listProps = {
-      resource: 'device config variable',
-      filter: { device: showContext.record.id },
-    };
+    embeddedInDevicePage = useShowContext()?.record?.id != null;
   } catch (e) {}
 
+  // device page: own variables plus inherited fleet variables with "Override"
+  if (embeddedInDevicePage) {
+    return (
+      <DeviceVarsWithFleet
+        kind='config'
+        form={<DeviceConfigVarForm />}
+        createTitle='Create Device Config Var'
+        editTitle='Edit Device Config Var'
+      />
+    );
+  }
+
   return (
-    <List {...listProps}>
+    <List
+      filters={searchFilters}
+      title='Device Config Vars'
+      actions={<DialogListActions title='Create Device Config Var' form={<DeviceConfigVarForm />} />}
+    >
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />
@@ -54,49 +69,47 @@ export const DeviceConfigVarList: React.FC = () => {
         />
 
         <Toolbar>
-          <EditButton label='' size='small' variant='outlined' />
-          <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' />
+          <EditDialogButton title='Edit Device Config Var' form={<DeviceConfigVarForm />} />
+          <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' redirect={false} />
         </Toolbar>
       </Datagrid>
     </List>
   );
 };
 
-export const DeviceConfigVarCreate: React.FC = () => (
-  <Create title='Create Device Config Var' redirect='list'>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <SelectInput optionText='device name' optionValue='id' validate={required()} fullWidth={true} />
-      </ReferenceInput>
+// Shared by the create/edit pages and the popups on the device page.
+const DeviceConfigVarForm: React.FC<Omit<SimpleFormProps, 'children'>> = (props) => (
+  <SimpleForm {...props}>
+    <ReferenceInput
+      source='device'
+      reference='device'
+      target='id'
+      perPage={1000}
+      sort={{ field: 'device name', order: 'ASC' }}
+    >
+      <AutocompleteInput
+        optionText='device name'
+        optionValue='id'
+        validate={required()}
+        fullWidth={true}
+        filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
+      />
+    </ReferenceInput>
 
-      <VarNameInput resource='device config variable' />
-      <JsonValueInput label='Value' source='value' />
-    </SimpleForm>
+    <VarNameInput resource='device config variable' />
+    <JsonValueInput label='Value' source='value' />
+  </SimpleForm>
+);
+
+export const DeviceConfigVarCreate: React.FC = () => (
+  <Create title='Create Device Config Var' redirect={useReturnTo()}>
+    <DeviceConfigVarForm />
   </Create>
 );
 
 export const DeviceConfigVarEdit: React.FC = () => (
-  <Edit title='Edit Device Config Var'>
-    <SimpleForm>
-      <ReferenceInput
-        source='device'
-        reference='device'
-        target='id'
-        perPage={1000}
-        sort={{ field: 'device name', order: 'ASC' }}
-      >
-        <SelectInput optionText='device name' optionValue='id' validate={required()} fullWidth={true} />
-      </ReferenceInput>
-
-      <VarNameInput resource='device config variable' />
-      <JsonValueInput label='Value' source='value' />
-    </SimpleForm>
+  <Edit redirect={useReturnTo()} title='Edit Device Config Var'>
+    <DeviceConfigVarForm />
   </Edit>
 );
 

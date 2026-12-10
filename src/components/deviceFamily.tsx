@@ -5,9 +5,9 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   ReferenceField,
   ReferenceInput,
+  SearchInput,
   SelectInput,
   SimpleForm,
   TextField,
@@ -15,8 +15,11 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import Row from '../ui/Row';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
+
+const searchFilters = [<SearchInput key='search' source='#slug,name@ilike' alwaysOn />];
 
 export const DeviceFamilyList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
@@ -24,7 +27,12 @@ export const DeviceFamilyList: React.FC = () => {
   const canManage = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List title='Device Families' actions={canManage ? undefined : false}>
+    <List
+      filters={searchFilters}
+      title='Device Families'
+      actions={canManage ? undefined : false}
+      bulkActions={canManage ? undefined : false}
+    >
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canManage ? undefined : false}>
         <TextField label='Slug' source='slug' />
         <TextField label='Name' source='name' />

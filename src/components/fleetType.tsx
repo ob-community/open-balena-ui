@@ -7,12 +7,13 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
 } from 'react-admin';
+import List from '../ui/AppList';
 import type { FunctionFieldProps, RaRecord } from 'react-admin';
 import Row from '../ui/Row';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
@@ -32,13 +33,15 @@ const BooleanBinaryField: React.FC<BooleanBinaryFieldProps> = ({ source = 'enabl
   />
 );
 
+const searchFilters = [<SearchInput key='search' source='#slug,name,description@ilike' alwaysOn />];
+
 export const FleetTypeList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
   if (isPending || !context) return null;
   const canManage = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List actions={canManage ? undefined : false}>
+    <List filters={searchFilters} actions={canManage ? undefined : false} bulkActions={canManage ? undefined : false}>
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canManage ? undefined : false}>
         <TextField label='Slug' source='slug' />
         <TextField label='Name' source='name' />

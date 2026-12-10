@@ -154,8 +154,11 @@ export const containerSelectionCommand = (container: ContainerSelector | string)
   );
 };
 
+// Like balenaCloud / `balena ssh`: open bash when the container has it, otherwise sh.
+const PREFERRED_SHELL = `/bin/sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'`;
+
 export const containerShellCommand = (container: ContainerSelector | string): string =>
-  containerSelectionCommand(container) + `exec "$engine" exec -it "$cid" /bin/sh`;
+  containerSelectionCommand(container) + `exec "$engine" exec -it "$cid" ${PREFERRED_SHELL}`;
 
 export const openShell = (
   client: Client,

@@ -32,6 +32,7 @@ import { isSupervisorTargetRunning, queuedOsUpdateMode } from '../../lib/deviceS
 import ConnectionLastConnected from '../../ui/ConnectionLastConnected';
 import { DeviceRefreshContext } from '../../ui/DeviceRefreshContext';
 import { DeviceOsUpdateProgress } from '../../ui/DeviceOsUpdateProgress';
+import DevicePublicUrl from '../../ui/DevicePublicUrl';
 
 const isPinnedOnRelease = versions.resource('isPinnedOnRelease', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
@@ -336,6 +337,7 @@ const SummaryWidget: React.FC = () => {
               </td>
 
               <td>
+                <DevicePublicUrl device={record} label={<Label>Public Device URL</Label>} />
                 <Label>Public IP Addresses</Label>
                 {record['public address']
                   ? record['public address']

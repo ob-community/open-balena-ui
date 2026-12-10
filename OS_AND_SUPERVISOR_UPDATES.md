@@ -367,6 +367,28 @@ at a time; selecting another replaces the previous target.
 See [Queued OS updates managed by the Supervisor](https://blog.balena.io/queued-os-updates-managed-by-the-supervisor/)
 for the upstream behavior.
 
+## Bulk updates from the device list
+
+Select devices in the device list and open the **Actions** menu:
+
+| Action                | Requirement                                 | Writes                                                                                                                             |
+| --------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Set release**       | All selected devices are in the same fleet. | The release pin (`is pinned on-release`, or `should be running-release` on older APIs), or clears it with **Track fleet release**. |
+| **Update OS**         | All selected devices have the same type.    | `should be operated by-release` (a local Host OS release of that device type).                                                     |
+| **Update Supervisor** | All selected devices have the same type.    | `should be managed by-release` (a local Supervisor release).                                                                       |
+
+The dialog lists the devices that will be updated and those that are skipped. Host OS and Supervisor targets only move
+devices forward: a device that already reports the target version or a newer one, including a higher `+revN`
+revision, is skipped because downgrades are not supported. Devices that have not reported a version yet are updated.
+
+Targets are written through open-balena-api with the user's own token, in one filtered PATCH per 100 devices, so the
+API's permissions apply exactly as for single-device changes. For a Supervisor target, the first device goes through
+the existing `/device-supervisor-target` endpoint, which creates the local Supervisor release if needed; the remaining
+devices receive the same release ID.
+
+Devices apply the targets on their own, as described above. Use the **Update pending** filter of the device list to
+follow which devices have not reported their target yet.
+
 ## Permissions and security
 
 - Host OS catalog synchronization requires an Open Balena Admin global administrator.

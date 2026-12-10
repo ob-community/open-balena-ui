@@ -5,17 +5,20 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
+
+const searchFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />];
 
 export const PermissionList: React.FC = () => {
   return (
-    <List>
+    <List filters={searchFilters}>
       <Datagrid size='medium' rowClick={false}>
         <TextField source='name' />
 

@@ -34,6 +34,18 @@ export const SelectDevice: React.FC<SelectDeviceProps> = (props) => {
           }
         }
 
+        // Only the first 1000 devices are listed; make sure a prefilled / current device is a choice
+        // (e.g. "create" from a device page in a fleet with thousands of devices).
+        const selectedId = record?.device;
+        if (selectedId != null && !devices.data.some((device) => String(device.id) === String(selectedId))) {
+          try {
+            const selected = await dataProvider.getOne<ResourceRecord>('device', { id: selectedId as never });
+            devices.data.unshift(selected.data);
+          } catch {
+            // device not accessible: keep the list as it is
+          }
+        }
+
         setAvailableDevices(devices.data);
       } finally {
         setIsLoading(false);

@@ -5,10 +5,10 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   ReferenceField,
   ReferenceInput,
   ReferenceManyField,
+  SearchInput,
   SelectInput,
   SimpleForm,
   SingleFieldList,
@@ -17,6 +17,7 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useCreateDeviceType } from '../lib/deviceType';
 import Row from '../ui/Row';
 import versions from '../versions';
@@ -25,13 +26,15 @@ import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
 
 const deviceTypeAlias = versions.optionalResource('deviceTypeAlias', environment.REACT_APP_OPEN_BALENA_API_VERSION);
 
+const searchFilters = [<SearchInput key='search' source='#slug,name@ilike' alwaysOn />];
+
 export const DeviceTypeList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
   if (isPending || !context) return null;
   const canManage = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List actions={canManage ? undefined : false}>
+    <List filters={searchFilters} actions={canManage ? undefined : false} bulkActions={canManage ? undefined : false}>
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canManage ? undefined : false}>
         <TextField label='Slug' source='slug' />
         <TextField label='Name' source='name' />

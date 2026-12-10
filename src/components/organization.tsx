@@ -5,8 +5,8 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
   ReferenceManyField,
+  SearchInput,
   SimpleForm,
   SingleFieldList,
   TextField,
@@ -14,7 +14,10 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
+
+const searchFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />];
 
 export const OrganizationList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
@@ -23,7 +26,7 @@ export const OrganizationList: React.FC = () => {
   const canCreate = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List actions={canCreate ? undefined : false}>
+    <List filters={searchFilters} actions={canCreate ? undefined : false} bulkActions={canEdit ? undefined : false}>
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canEdit ? undefined : false}>
         <TextField source='name' />
         <TextField source='handle' />

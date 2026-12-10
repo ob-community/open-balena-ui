@@ -5,14 +5,17 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
 } from 'react-admin';
+import List from '../ui/AppList';
 import Row from '../ui/Row';
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
+
+const searchFilters = [<SearchInput key='search' source='slug@ilike' alwaysOn />];
 
 export const CpuArchitectureList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
@@ -20,7 +23,7 @@ export const CpuArchitectureList: React.FC = () => {
   const canManage = !context.enforcementEnabled || context.globalAdmin;
 
   return (
-    <List actions={canManage ? undefined : false}>
+    <List filters={searchFilters} actions={canManage ? undefined : false} bulkActions={canManage ? undefined : false}>
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canManage ? undefined : false}>
         <TextField label='Slug' source='slug' />
 

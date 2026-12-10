@@ -1,4 +1,4 @@
-import type { DataProvider } from 'react-admin';
+import type { DataProvider, Identifier } from 'react-admin';
 import postgrestDataProvider from './postgrestDataProvider';
 import createODataDataProvider, { ODATA_RESOURCES, type HttpClient } from './odataDataProvider';
 import versions from '../versions';
@@ -15,6 +15,26 @@ export interface AdminAccessContext {
   username?: string;
   ownActorId?: number;
   manageableApiKeyIds: number[];
+}
+
+export interface FleetImageOptions {
+  applicationId: number;
+  version: string;
+  network: 'ethernet' | 'wifi';
+  wifiSsid?: string;
+  wifiKey?: string;
+  appUpdatePollInterval: number;
+  developmentMode: boolean;
+  provisioningKeyExpiryDate?: string;
+  sshKeys: string;
+}
+
+export interface FleetImageStatus {
+  id: string;
+  state: 'preparing' | 'ready' | 'failed';
+  error?: string;
+  fileName: string;
+  progress?: { received: number; total?: number };
 }
 
 export type OpenBalenaDataProvider = DataProvider & {
@@ -69,6 +89,15 @@ export type OpenBalenaDataProvider = DataProvider & {
     version: string;
   }>;
   getAdminAccessContext(params?: { signal?: AbortSignal }): Promise<AdminAccessContext>;
+  /** Same data for many devices, one filtered PATCH per 100 devices. */
+  updateDevices(params: { ids: Identifier[]; data: Record<string, unknown> }): Promise<{ data: Identifier[] }>;
+  getFleetOsVersions(params: {
+    applicationId: number;
+    signal?: AbortSignal;
+  }): Promise<{ deviceType: string; versions: string[] }>;
+  getFleetConfig(params: FleetImageOptions): Promise<Record<string, unknown>>;
+  startFleetImage(params: FleetImageOptions): Promise<FleetImageStatus>;
+  getFleetImageStatus(params: { id: string; signal?: AbortSignal }): Promise<FleetImageStatus>;
   authorizeResourceActorDeletions(params: {
     records: Array<{
       resource: 'application' | 'device' | 'user';
@@ -221,6 +250,32 @@ export const openBalenaDataProvider = (
         body: JSON.stringify({ deviceId, version }),
       });
       return json as { releaseId: number; version: string };
+    },
+    updateDevices: async ({ ids, data }) =>
+      apiProvider.updateManyByFilter('device', { ids, data: sanitizeUpdateData('device', data) }),
+    getFleetOsVersions: async ({ applicationId, signal }) => {
+      const { json } = await httpClient(`/fleet-image/os-versions?applicationId=${applicationId}`, { signal });
+      return json as { deviceType: string; versions: string[] };
+    },
+    getFleetConfig: async (options) => {
+      const { json } = await httpClient('/fleet-config', {
+        method: 'POST',
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(options),
+      });
+      return json as Record<string, unknown>;
+    },
+    startFleetImage: async (options) => {
+      const { json } = await httpClient('/fleet-image', {
+        method: 'POST',
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(options),
+      });
+      return json as FleetImageStatus;
+    },
+    getFleetImageStatus: async ({ id, signal }) => {
+      const { json } = await httpClient(`/fleet-image/${encodeURIComponent(id)}`, { signal });
+      return json as FleetImageStatus;
     },
     getAdminAccessContext: async ({ signal } = {}) => {
       const { json } = await httpClient('/admin-db/actions/access-context', { signal });

@@ -6,6 +6,8 @@ import { useDeleteUser, useDeleteUserBulk } from '../lib/user';
 import { ConfirmationDialog } from './ConfirmationDialog';
 
 export interface DeleteUserButtonProps {
+  /** disabled without a selection (list toolbars) */
+  disabled?: boolean;
   selectedIds?: Identifier[];
   redirect?: string;
   variant?: ButtonProps['variant'];
@@ -15,6 +17,7 @@ export interface DeleteUserButtonProps {
 }
 
 export const DeleteUserButton: React.FC<DeleteUserButtonProps> = ({
+  disabled: disabledProp = false,
   selectedIds,
   redirect: redirectTo = 'list',
   variant = 'contained',
@@ -47,7 +50,7 @@ export const DeleteUserButton: React.FC<DeleteUserButtonProps> = ({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant={variant} color='error' size={size} sx={sx}>
+      <Button onClick={() => setOpen(true)} disabled={disabledProp} variant={variant} color='error' size={size} sx={sx}>
         <DeleteIcon sx={{ mr: '4px' }} fontSize={size === 'small' ? 'small' : size === 'large' ? 'large' : 'medium'} />{' '}
         {children}
       </Button>

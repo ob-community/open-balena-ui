@@ -3,6 +3,7 @@ import { Box, Chip } from '@mui/material';
 import { useDataProvider } from 'react-admin';
 import type { DataProvider } from 'react-admin';
 import type { ResourceRecord } from '../types/resource';
+import { deviceOverallStatuses, devicePendingKinds } from './DeviceFilterModal';
 import type { DeviceFilterState, OnlineStatus } from './DeviceFilterModal';
 import { getSemver } from './SemVerChip';
 
@@ -17,10 +18,7 @@ interface ResolvedLabels {
   releaseLabels: string[];
 }
 
-export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
-  filters,
-  onRemoveFilter,
-}) => {
+export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({ filters, onRemoveFilter }) => {
   const dataProvider = useDataProvider<DataProvider>();
   const [labels, setLabels] = useState<ResolvedLabels>({
     deviceTypeName: null,
@@ -28,8 +26,7 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
     releaseLabels: [],
   });
 
-  const getNonNullReleaseIds = (ids: Array<number | null>): number[] =>
-    ids.filter((id): id is number => id !== null);
+  const getNonNullReleaseIds = (ids: Array<number | null>): number[] => ids.filter((id): id is number => id !== null);
 
   // Resolve IDs to human-readable names
   useEffect(() => {
@@ -118,10 +115,13 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
   const nonNullReleaseIds = getNonNullReleaseIds(filters.releaseIds);
   const hasActiveFilters =
     filters.onlineStatus !== 'all' ||
+    filters.overallStatuses.length > 0 ||
+    filters.pending.length > 0 ||
     filters.deviceTypeId !== null ||
     filters.fleetId !== null ||
     nonNullReleaseIds.length > 0 ||
-    filters.osVersion !== '';
+    filters.osVersion !== '' ||
+    filters.tagKey !== '';
 
   if (!hasActiveFilters) {
     return null;
@@ -172,6 +172,32 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
         />
       )}
 
+      {filters.overallStatuses.length > 0 && (
+        <Chip
+          label={`Device status: ${filters.overallStatuses
+            .map((value) => deviceOverallStatuses.find((status) => status.value === value)?.label ?? value)
+            .join(', ')}`}
+          onDelete={() => onRemoveFilter('overallStatuses')}
+          size='small'
+          color='primary'
+          variant='outlined'
+          sx={{ maxWidth: '280px' }}
+        />
+      )}
+
+      {filters.pending.length > 0 && (
+        <Chip
+          label={`Update pending: ${filters.pending
+            .map((value) => devicePendingKinds.find((kind) => kind.value === value)?.label ?? value)
+            .join(', ')}`}
+          onDelete={() => onRemoveFilter('pending')}
+          size='small'
+          color='primary'
+          variant='outlined'
+          sx={{ maxWidth: '280px' }}
+        />
+      )}
+
       {/* Device Type Chip */}
       {filters.deviceTypeId !== null && (
         <Chip
@@ -219,9 +245,20 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
           sx={{ maxWidth: '180px' }}
         />
       )}
+
+      {/* Tag Chip */}
+      {filters.tagKey !== '' && (
+        <Chip
+          label={`Tag: ${filters.tagKey}${filters.tagValue !== '' ? `=${filters.tagValue}` : ''}`}
+          onDelete={() => onRemoveFilter('tagKey')}
+          size='small'
+          color='primary'
+          variant='outlined'
+          sx={{ maxWidth: '180px' }}
+        />
+      )}
     </Box>
   );
 };
 
 export default ActiveFilterChips;
-

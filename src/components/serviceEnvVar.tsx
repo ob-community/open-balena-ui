@@ -8,9 +8,9 @@ import {
   EditButton,
   FormDataConsumer,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
+  SearchInput,
   SelectInput,
   SimpleForm,
   TextField,
@@ -18,14 +18,17 @@ import {
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
 import Row from '../ui/Row';
 import VarNameInput from '../ui/VarNameInput';
 
+const searchFilters = [<SearchInput key='search' source='#name,value,service/service name@ilike' alwaysOn />];
+
 export const ServiceEnvVarList: React.FC = () => {
   return (
-    <List>
+    <List filters={searchFilters}>
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Fleet' source='service' reference='service'>
           <ReferenceField source='application' reference='application'>

@@ -65,11 +65,14 @@ const toODataValue = (value: unknown): string => {
 const group = (clauses: string[], operator: 'and' | 'or'): string =>
   clauses.length === 1 ? clauses[0] : `(${clauses.join(` ${operator} `)})`;
 
+const unescapeODataSyntax = (value: string): string =>
+  value.replace(/%2C/gi, ',').replace(/%2F/gi, '/').replace(/%3A/gi, ':');
+
 const serializeODataQuery = (query: Record<string, string | number>): string =>
   Object.entries(query)
     .map(
       ([key, value]) =>
-        `${key.startsWith('$') ? key : encodeURIComponent(key)}=${encodeURIComponent(String(value)).replace(/%2C/gi, ',')}`,
+        `${key.startsWith('$') ? key : encodeURIComponent(key)}=${unescapeODataSyntax(encodeURIComponent(String(value)))}`,
     )
     .join('&');
 
@@ -128,6 +131,16 @@ const legacyArrayValue = (value: unknown): unknown[] | undefined => {
     });
 };
 
+// A search field may point into a related record: 'device/device name' => device/any(x0:contains(tolower(x0/device_name),...))
+const searchComparison = (field: string, operator: string, value: unknown, prefix = '', depth = 0): string => {
+  const [head, ...rest] = field.split('/');
+  if (!rest.length) {
+    return comparison(prefix + head, operator, value);
+  }
+  const alias = `x${depth}`;
+  return `${toApiField(prefix + head)}/any(${alias}:${searchComparison(rest.join('/'), operator, value, `${alias}/`, depth + 1)})`;
+};
+
 const fullTextFilter = (key: string, value: unknown): string | undefined => {
   if (!key.startsWith('#')) {
     return undefined;
@@ -152,7 +165,7 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
   return group(
     words.map((word) =>
       group(
-        fields.map((field) => comparison(field, operator, word)),
+        fields.map((field) => searchComparison(field, operator, word)),
         'or',
       ),
     ),
@@ -160,10 +173,38 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
   );
 };
 
+// Named device predicates that compare two fields (not expressible as `field@op: value`). Only these
+// names are accepted, so list filters never carry raw OData.
+export const DEVICE_PENDING_FILTER = 'update pending@named';
+export const devicePendingExpressions = {
+  release: '(should_be_running__release ne null) and (is_running__release ne should_be_running__release)',
+  os: '(should_be_operated_by__release ne null) and not(endswith(os_version,should_be_operated_by__release/raw_version))',
+  supervisor:
+    '(should_be_managed_by__release ne null) and (supervisor_version ne should_be_managed_by__release/raw_version)',
+} as const;
+export type DevicePendingKind = keyof typeof devicePendingExpressions;
+
+const namedFilter = (value: unknown): string | undefined => {
+  const names = (Array.isArray(value) ? value : [value]).filter(
+    (name): name is DevicePendingKind => typeof name === 'string' && name in devicePendingExpressions,
+  );
+  return names.length
+    ? group(
+        names.map((name) => `(${devicePendingExpressions[name]})`),
+        'or',
+      )
+    : undefined;
+};
+
 export const buildODataFilter = (filter: Record<string, unknown>): string => {
   const clauses: string[] = [];
   for (const [key, rawValue] of Object.entries(filter)) {
     if (rawValue === undefined) {
+      continue;
+    }
+    if (key === DEVICE_PENDING_FILTER) {
+      const named = namedFilter(rawValue);
+      if (named) clauses.push(named);
       continue;
     }
     const search = fullTextFilter(key, rawValue);
@@ -179,7 +220,15 @@ export const buildODataFilter = (filter: Record<string, unknown>): string => {
       : ['in', 'nin', 'not.in'].includes(keyOperator)
         ? legacyArrayValue(rawValue)
         : undefined;
-    if (normalizedArray) {
+    if (keyOperator === 'any' && rawValue !== null && typeof rawValue === 'object' && !Array.isArray(rawValue)) {
+      const inner = Object.entries(rawValue).map(([innerKey, value]) => {
+        const [innerField, innerOperator = 'eq'] = innerKey.split('@');
+        return comparison(`x/${innerField}`, innerOperator, value);
+      });
+      if (inner.length) {
+        clauses.push(`${toApiField(field)}/any(x:${group(inner, 'and')})`);
+      }
+    } else if (normalizedArray) {
       clauses.push(arrayComparison(field, keyOperator === 'eq' ? 'in' : keyOperator, normalizedArray));
     } else if (rawValue !== null && typeof rawValue === 'object' && !(rawValue instanceof Date)) {
       for (const [operator, value] of Object.entries(rawValue)) {
@@ -496,6 +545,18 @@ export const createODataDataProvider = (
       });
       return { data: params.ids };
     },
+    // One PATCH per chunk with an id filter instead of one request per record (bulk device actions).
+    updateManyByFilter: async (resource: string, params: { ids: Identifier[]; data: Record<string, unknown> }) => {
+      const chunkSize = 100;
+      for (let start = 0; start < params.ids.length; start += chunkSize) {
+        const chunk = params.ids.slice(start, start + chunkSize);
+        await httpClient(
+          collectionUrl(resource, { $filter: arrayComparison('id', 'in', chunk) }),
+          writeOptions('PATCH', params.data),
+        );
+      }
+      return { data: params.ids };
+    },
     delete: async (resource, params) => {
       const { json } = await httpClient(entityUrl(resource, params.id), writeOptions('DELETE'));
       const response = extractSingle(json);
@@ -524,7 +585,7 @@ export const createODataDataProvider = (
     },
   };
 
-  return provider as DataProvider;
+  return provider as DataProvider & Pick<typeof provider, 'updateManyByFilter'>;
 };
 
 export default createODataDataProvider;

@@ -8,7 +8,6 @@ import {
   EditButton,
   FormDataConsumer,
   FunctionField,
-  List,
   ReferenceField,
   ReferenceInput,
   ReferenceManyField,
@@ -25,6 +24,7 @@ import {
   useUnique,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useCreateApiKey, useModifyApiKey } from '../lib/apiKey';
 import ActorFilter from '../ui/ActorFilter';
 import CopyChip from '../ui/CopyChip';
@@ -111,14 +111,12 @@ const ActorField: React.FC<ActorFieldProps> = ({ record, link = true }) => {
 
 const apiKeyFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />, <ActorFilter key='actor' alwaysOn />];
 
-const CustomBulkActionButtons: React.FC = (props) => {
+const CustomBulkActionButtons: React.FC<{ disabled?: boolean }> = (props) => {
   const { selectedIds } = useListContext();
   return (
-    <React.Fragment>
-      <DeleteApiKeyButton variant='contained' size='small' selectedIds={selectedIds} {...props}>
-        Delete Selected API Keys
-      </DeleteApiKeyButton>
-    </React.Fragment>
+    <DeleteApiKeyButton variant='outlined' size='small' selectedIds={selectedIds} {...props}>
+      Delete
+    </DeleteApiKeyButton>
   );
 };
 
@@ -156,7 +154,11 @@ export const ApiKeyList: React.FC = () => {
   );
 
   return (
-    <List filters={apiKeyFilters} sx={{ '& .RaList-actions': { marginBottom: 2 } }}>
+    <List
+      filters={apiKeyFilters}
+      sx={{ '& .RaList-actions': { marginBottom: 2 } }}
+      bulkActions={<CustomBulkActionButtons />}
+    >
       <Datagrid
         size='medium'
         rowClick={false}

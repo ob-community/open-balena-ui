@@ -243,7 +243,7 @@ test('the dashboard fullscreen button follows the selected legacy integration, n
         path.join('..', 'dashboards', 'device', 'dashboardLayout.tsx'),
         {
           ...modules,
-          'react': {},
+          'react': { useRef: () => ({ current: null }) },
           '@mui/material': {
             Box: 'Box',
             Card: 'Card',
@@ -264,6 +264,10 @@ test('the dashboard fullscreen button follows the selected legacy integration, n
             },
           },
           '../../ui/DeviceLogSelection': { DeviceLogSelectionProvider: 'DeviceLogSelectionProvider' },
+          '../../ui/DeviceViewMaximize': {
+            DeviceViewMaximizeProvider: 'DeviceViewMaximizeProvider',
+            useDeviceViewMaximizeState: () => ({ value: {}, maximized: null, height: undefined }),
+          },
         },
       );
       assert.equal(

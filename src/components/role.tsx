@@ -5,19 +5,22 @@ import {
   DeleteButton,
   Edit,
   EditButton,
-  List,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useModifyRole } from '../lib/role';
 import ManagePermissions from '../ui/ManagePermissions';
 
+const searchFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />];
+
 export const RoleList: React.FC = () => {
   return (
-    <List>
+    <List filters={searchFilters}>
       <Datagrid size='medium' rowClick={false}>
         <TextField source='name' />
         <Toolbar>

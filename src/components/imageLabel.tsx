@@ -6,22 +6,25 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
   ReferenceField,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import ReleaseImageInput from '../ui/ReleaseImageInput';
 import Row from '../ui/Row';
 import SemVerChip from '../ui/SemVerChip';
 
+const searchFilters = [<SearchInput key='search' source='#label name,value@ilike' alwaysOn />];
+
 export const ImageLabelList: React.FC = () => {
   return (
-    <List title='Image Labels'>
+    <List filters={searchFilters} title='Image Labels'>
       <Datagrid size='medium' rowClick={false}>
         <TextField label='Release Image' source='release image' />
 

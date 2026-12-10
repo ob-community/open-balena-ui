@@ -6,6 +6,8 @@ import { useDeleteApiKey, useDeleteApiKeyBulk } from '../lib/apiKey';
 import { ConfirmationDialog } from './ConfirmationDialog';
 
 interface DeleteApiKeyButtonProps {
+  /** disabled without a selection (list toolbars) */
+  disabled?: boolean;
   selectedIds?: Identifier[];
   variant?: ButtonProps['variant'];
   size?: ButtonProps['size'];
@@ -14,6 +16,7 @@ interface DeleteApiKeyButtonProps {
 }
 
 export const DeleteApiKeyButton: React.FC<DeleteApiKeyButtonProps> = ({
+  disabled: disabledProp = false,
   selectedIds,
   variant = 'contained',
   size,
@@ -47,7 +50,7 @@ export const DeleteApiKeyButton: React.FC<DeleteApiKeyButtonProps> = ({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant={variant} color='error' size={size} sx={sx}>
+      <Button onClick={() => setOpen(true)} disabled={disabledProp} variant={variant} color='error' size={size} sx={sx}>
         <DeleteIcon sx={{ mr: '4px' }} fontSize={size === 'small' ? 'small' : size === 'large' ? 'large' : 'medium'} />{' '}
         {children}
       </Button>

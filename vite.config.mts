@@ -12,6 +12,8 @@ const clientEnvironmentVariables = [
   'REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED',
   'REACT_APP_OPEN_BALENA_UI_URL',
   'REACT_APP_OPEN_BALENA_UI_VERSION',
+  'REACT_APP_DEVICE_PUBLIC_URL',
+  'REACT_APP_DEVICE_PUBLIC_URL_TAG',
 ];
 
 export default defineConfig(({ mode }) => {
@@ -46,6 +48,8 @@ export default defineConfig(({ mode }) => {
         '/device-update-options': 'http://127.0.0.1:3001',
         '/device-supervisor-target': 'http://127.0.0.1:3001',
         '/balena-os': 'http://127.0.0.1:3001',
+        '/fleet-config': 'http://127.0.0.1:3001',
+        '/fleet-image': 'http://127.0.0.1:3001',
         '/remote': {
           target: 'http://127.0.0.1:3001',
           ws: true,

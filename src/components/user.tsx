@@ -4,9 +4,9 @@ import {
   Datagrid,
   Edit,
   EditButton,
+  SearchInput,
   email,
   EmailField,
-  List,
   PasswordInput,
   ReferenceField,
   ReferenceManyField,
@@ -21,6 +21,7 @@ import {
   CreateProps,
   EditProps,
 } from 'react-admin';
+import List from '../ui/AppList';
 import { useModifyUser } from '../lib/user';
 import ChangePasswordButton from '../ui/ChangePasswordButton';
 import DeleteUserButton, { DeleteUserButtonProps } from '../ui/DeleteUserButton';
@@ -33,12 +34,12 @@ import { isPasswordWithinBcryptLimit, maxPasswordBytes } from '../lib/passwordPo
 import { useAdminAccessContext } from '../hooks/useAdminAccessContext';
 
 const CustomBulkActionButtons: React.FC<DeleteUserButtonProps> = (props) => (
-  <React.Fragment>
-    <DeleteUserButton variant='contained' size='small' {...props}>
-      Delete Selected Users
-    </DeleteUserButton>
-  </React.Fragment>
+  <DeleteUserButton variant='outlined' size='small' {...props}>
+    Delete
+  </DeleteUserButton>
 );
+
+const searchFilters = [<SearchInput key='search' source='username@ilike' alwaysOn />];
 
 export const UserList: React.FC = () => {
   const { context, isPending } = useAdminAccessContext();
@@ -49,7 +50,11 @@ export const UserList: React.FC = () => {
   const canAccessGlobalResources = canCreate;
 
   return (
-    <List actions={canCreate ? undefined : false}>
+    <List
+      filters={searchFilters}
+      actions={canCreate ? undefined : false}
+      bulkActions={canDelete ? <CustomBulkActionButtons /> : false}
+    >
       <Datagrid size='medium' rowClick={false} bulkActionButtons={canDelete ? <CustomBulkActionButtons /> : false}>
         <TextField source='username' />
         <EmailField source='email' />

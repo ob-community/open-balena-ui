@@ -131,7 +131,10 @@ test('Supervisor selection cannot match an App service named core', () => {
   assert.doesNotMatch(supervisor, /label=|service-name=core/);
   assert.equal((supervisor.match(/\bps -q\b/g) ?? []).length, 1);
   assert.ok(containerShellCommand('balena_supervisor').startsWith(supervisor));
-  assert.match(containerShellCommand('balena_supervisor'), /exec "\$engine" exec -it "\$cid" \/bin\/sh$/);
+  assert.match(
+    containerShellCommand('balena_supervisor'),
+    /exec "\$engine" exec -it "\$cid" \/bin\/sh -c 'command -v bash >\/dev\/null 2>&1 && exec bash \|\| exec sh'$/,
+  );
   assert.match(containerSelectionCommand('core'), /--filter label=io\.balena\.service-name=core /);
   assert.doesNotMatch(containerShellCommand('ugcontainer'), /balena_supervisor/);
   assert.doesNotMatch(containerShellCommand('core'), /balena_supervisor/);

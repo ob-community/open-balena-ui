@@ -6,22 +6,25 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
   ReferenceField,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
   required,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import ReleaseImageInput from '../ui/ReleaseImageInput';
 import Row from '../ui/Row';
 import SemVerChip from '../ui/SemVerChip';
 
+const searchFilters = [<SearchInput key='search' source='#name,value@ilike' alwaysOn />];
+
 export const ImageEnvVarList: React.FC = () => {
   return (
-    <List title='Image Environment Vars'>
+    <List filters={searchFilters} title='Image Environment Vars'>
       <Datagrid size='medium' rowClick={false}>
         <TextField label='Release Image' source='release image' />
 

@@ -6,18 +6,21 @@ import {
   Edit,
   EditButton,
   FunctionField,
-  List,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
 } from 'react-admin';
+import List from '../ui/AppList';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 
+const searchFilters = [<SearchInput key='search' source='key@ilike' alwaysOn />];
+
 export const ConfigList: React.FC = () => {
   return (
-    <List>
+    <List filters={searchFilters}>
       <Datagrid size='medium' rowClick={false}>
         <TextField label='Key' source='key' />
 

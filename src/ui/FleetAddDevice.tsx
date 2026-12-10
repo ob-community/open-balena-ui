@@ -199,7 +199,7 @@ const FleetAddDeviceDialog: React.FC<{ fleet?: Record<string, any>; onClose: () 
         {loadError ? <Alert severity='error'>{loadError}</Alert> : null}
         {versions && versions.length === 0 ? (
           <Alert severity='warning'>
-            No balenaOS release is known for {deviceType}. Synchronize the balenaOS catalog (System → BalenaOS) first:
+            No balenaOS release is known for {deviceType}. Synchronize the balenaOS catalog (Services → BalenaOS) first:
             devices cannot report their state with an OS release openBalena does not know.
           </Alert>
         ) : null}

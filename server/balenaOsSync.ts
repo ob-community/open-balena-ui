@@ -1591,12 +1591,31 @@ export class BalenaOsSyncManager {
         const contentHash = sourceImage.content_hash ?? null;
         const pathStart = sourceLocation.indexOf('/');
         if (pathStart < 0) throw new Error(`Catalog image for ${slug} has an invalid registry location.`);
-        const location = `${registryHost}${sourceLocation.slice(pathStart)}`;
-        const existing = existingImages.find(
-          (image) =>
-            relationId(image.is_a_build_of__service) === localServiceId &&
-            (contentHash ? image.content_hash === contentHash : image.is_stored_at__image_location === location),
-        );
+        const locationPath = sourceLocation.slice(pathStart);
+        const location = `${registryHost}${locationPath}`;
+        // An image record is identified by its service, content hash, AND registry repository path.
+        // balenaCloud publishes unchanged image content under a new repository for each release, and
+        // open-balena-api resolves device state reports by that location, so two images with the same
+        // content hash are not interchangeable: reusing a record by hash alone would move the location
+        // that already-deployed releases point at. Only the registry hostname may differ, which covers
+        // a deliberate OPEN_BALENA_OS_REGISTRY_HOST change.
+        const sameContent = (image: RecordValue) =>
+          relationId(image.is_a_build_of__service) === localServiceId && (image.content_hash ?? null) === contentHash;
+        const existing = existingImages.find((image) => {
+          const existingLocation = asString(image.is_stored_at__image_location);
+          const existingPathStart = existingLocation?.indexOf('/') ?? -1;
+          return (
+            sameContent(image) && existingPathStart >= 0 && existingLocation!.slice(existingPathStart) === locationPath
+          );
+        });
+        // open-balena-api may assign its own location on create, so a read-back by content hash must
+        // not return one of the other records that share this content.
+        const otherRecords = existingImages
+          .filter(sameContent)
+          .map((image) => relationId(image.id))
+          .filter((id): id is number => id !== undefined)
+          .map((id) => ` and (id ne ${id})`)
+          .join('');
         const local = await this.reconcileImageLocation(
           await this.write(
             'image',
@@ -1616,7 +1635,7 @@ export class BalenaOsSyncManager {
               contract: structuredField(sourceImage.contract, 'contract', `image ${sourceImageId}`, null),
             },
             contentHash
-              ? `(is_a_build_of__service eq ${localServiceId}) and (content_hash eq ${quote(String(contentHash))})`
+              ? `(is_a_build_of__service eq ${localServiceId}) and (content_hash eq ${quote(String(contentHash))})${otherRecords}`
               : `(is_a_build_of__service eq ${localServiceId}) and (is_stored_at__image_location eq ${quote(location)})`,
             'id,is_a_build_of__service,is_stored_at__image_location,content_hash',
             authorization,
@@ -1624,6 +1643,7 @@ export class BalenaOsSyncManager {
           location,
           authorization,
         );
+        if (!existing) existingImages.push(local);
         imageMap.set(sourceImageId, relationId(local.id)!);
       }
 
@@ -1685,6 +1705,39 @@ export class BalenaOsSyncManager {
             );
           }
         }
+      }
+
+      // Repair releases damaged by the earlier content-hash-only image matching: a release that was
+      // linked to an image record which was later relocated to another release's repository now also
+      // has the correct image for that service. Remove the link to the wrong record, but only when the
+      // catalog supplies a different image of the same service for that release; any other link is
+      // left alone.
+      const imageServices = new Map(
+        existingImages.map((image) => [relationId(image.id), relationId(image.is_a_build_of__service)]),
+      );
+      const expectedLinks = new Map<number, Map<number, number>>();
+      for (const sourceLink of graph.releaseImages) {
+        const localReleaseId = releaseMap.get(relationId(sourceLink.is_part_of__release) ?? -1)!;
+        const localImageId = imageMap.get(relationId(sourceLink.image) ?? -1)!;
+        const localServiceId = imageServices.get(localImageId);
+        if (!localServiceId) continue;
+        if (!expectedLinks.has(localReleaseId)) expectedLinks.set(localReleaseId, new Map());
+        expectedLinks.get(localReleaseId)!.set(localServiceId, localImageId);
+      }
+      for (const link of existingLinks) {
+        const linkId = relationId(link.id);
+        const linkImageId = relationId(link.image);
+        const linkServiceId = imageServices.get(linkImageId);
+        const expectedImageId = linkServiceId
+          ? expectedLinks.get(relationId(link.is_part_of__release) ?? -1)?.get(linkServiceId)
+          : undefined;
+        if (!linkId || !expectedImageId || expectedImageId === linkImageId) continue;
+        await this.requestJson(`${this.dependencies.apiUrl()}/${apiVersion}/release_image(${linkId})`, authorization, {
+          method: 'DELETE',
+        });
+        this.status.total += 1;
+        this.status.updated += 1;
+        this.status.processed += 1;
       }
 
       this.status.phase = `Synchronized ${slug}`;

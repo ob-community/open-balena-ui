@@ -1141,3 +1141,416 @@ test('synchronizes and assigns a Supervisor release without changing reported st
     ['POST image', 'PATCH image', 'POST release_image'],
   );
 });
+
+type ImageSyncLocalImage = { id: number; location: string; hash: string | null; service?: number; size?: number };
+
+// Runs a one-application, one-release, one-image Host OS sync against a fake open-balena-api whose
+// local `image` table is pre-seeded, and returns every write (and read-back filter) it observed.
+const runImageSync = async (options: {
+  localImages: ImageSyncLocalImage[];
+  catalogLocation: string;
+  catalogHash: string | null;
+  emptyImagePostBody?: boolean;
+  // Pre-existing local release (same commit as the catalog's host release, id 3000) and its release_image links.
+  existingHostRelease?: boolean;
+  localLinks?: Array<{ id: number; image: number }>;
+}) => {
+  const writes: Array<{ resource: string; method: string; url: string; body: Record<string, unknown> }> = [];
+  const imageReadBackFilters: string[] = [];
+  const createdImageIds = new Map<unknown, number>();
+  const createdImages: Array<Record<string, unknown>> = [];
+  const ids: Record<string, number> = { application: 10, service: 20, release: 30, image: 900, release_image: 50 };
+  const catalogImage = {
+    id: 400,
+    start_timestamp: '2026-01-01T00:00:00.000Z',
+    end_timestamp: '2026-01-01T00:01:00.000Z',
+    is_a_build_of__service: { __id: 200 },
+    image_size: 123,
+    is_stored_at__image_location: options.catalogLocation,
+    push_timestamp: '2026-01-01T00:01:00.000Z',
+    status: 'success',
+    content_hash: options.catalogHash,
+    contract: '{"type":"sw.container"}',
+  };
+  const localImageRecords = () =>
+    options.localImages.map((image) => ({
+      id: image.id,
+      start_timestamp: '2026-01-01T00:00:00.000Z',
+      end_timestamp: '2026-01-01T00:01:00.000Z',
+      dockerfile: null,
+      // The mock creates the updater service first (id 20), so the host service receives id 21.
+      is_a_build_of__service: { __id: image.service ?? 21 },
+      image_size: image.size ?? 123,
+      is_stored_at__image_location: image.location,
+      project_type: null,
+      error_message: null,
+      push_timestamp: '2026-01-01T00:01:00.000Z',
+      status: 'success',
+      content_hash: image.hash,
+      contract: { type: 'sw.container' },
+    }));
+
+  const fetchMock: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    const isCatalog = url.origin === 'https://api.balena-cloud.test';
+    if (url.pathname === '/device-types/v1/generic-amd64/images') return response({ versions: ['6.0.0'] });
+    if (isCatalog && url.pathname === '/v6/application') {
+      if (url.searchParams.get('$filter')?.includes('balena_os/balenahup')) {
+        return response({
+          d: [
+            {
+              id: 101,
+              uuid: 'cloud-updater-uuid',
+              app_name: 'balenahup',
+              slug: 'balena_os/balenahup',
+              is_host: false,
+              is_public: true,
+              is_of__class: 'app',
+            },
+          ],
+        });
+      }
+      return response({
+        d: [
+          {
+            id: 100,
+            uuid: 'cloud-host-uuid',
+            app_name: 'generic-amd64',
+            slug: 'balena_os/generic-amd64',
+            is_host: true,
+            is_public: true,
+            is_of__class: 'app',
+          },
+        ],
+      });
+    }
+    if (isCatalog && url.pathname === '/v6/service') {
+      if (url.searchParams.get('$filter')?.includes('101')) {
+        return response({ d: [{ id: 201, service_name: 'main', application: { __id: 101 } }] });
+      }
+      return response({ d: [{ id: 200, service_name: 'hostapp', application: { __id: 100 } }] });
+    }
+    if (isCatalog && url.pathname === '/v6/release') {
+      if (url.searchParams.get('$filter')?.includes('101')) {
+        return response({
+          d: [
+            {
+              id: 302,
+              commit: 'updater-release-commit',
+              composition: '{"services":{"main":{"image":"balenahup:latest"}}}',
+              status: 'success',
+              source: 'cloud',
+              is_invalidated: false,
+              raw_version: '4.1.19',
+              semver: '4.1.19',
+              variant: '',
+              revision: 0,
+            },
+          ],
+        });
+      }
+      return response({
+        d: [
+          {
+            id: 300,
+            commit: 'host-release-commit',
+            composition: '{"services":{"hostapp":{"image":"hostapp:latest"}}}',
+            contract: '{"type":"sw.block","requires":[]}',
+            status: 'success',
+            source: 'cloud',
+            is_invalidated: false,
+            start_timestamp: '2026-01-01T00:00:00.000Z',
+            end_timestamp: '2026-01-01T00:01:00.000Z',
+            is_passing_tests: true,
+            is_finalized_at__date: '2026-01-01T00:01:00.000Z',
+            raw_version: '6.0.0',
+            semver: '6.0.0',
+            variant: '',
+            revision: 0,
+          },
+        ],
+      });
+    }
+    if (isCatalog && url.pathname === '/v6/image') {
+      if (url.searchParams.get('$filter')?.includes('401')) {
+        return response({
+          d: [
+            {
+              id: 401,
+              is_a_build_of__service: { __id: 201 },
+              image_size: 456,
+              is_stored_at__image_location: 'registry2.balena-cloud.com/v2/updater-image',
+              status: 'success',
+              content_hash: 'sha256:updater',
+            },
+          ],
+        });
+      }
+      return response({ d: [catalogImage] });
+    }
+    if (isCatalog && url.pathname === '/v6/release_image') {
+      if (url.searchParams.get('$filter')?.includes('302')) {
+        return response({ d: [{ id: 501, image: { __id: 401 }, is_part_of__release: { __id: 302 } }] });
+      }
+      return response({ d: [{ id: 500, image: { __id: 400 }, is_part_of__release: { __id: 300 } }] });
+    }
+
+    if (method === 'GET' && url.pathname === '/v7/release' && options.existingHostRelease) {
+      // The mock creates the updater application first (id 10), so the host application receives id 11.
+      if (url.searchParams.get('$filter')?.includes('eq 11')) {
+        return response({
+          d: [{ id: 3000, belongs_to__application: { __id: 11 }, commit: 'host-release-commit', status: 'success' }],
+        });
+      }
+    }
+    if (method === 'GET' && url.pathname === '/v7/release_image' && options.localLinks) {
+      return response({
+        d: options.localLinks.map((link) => ({
+          id: link.id,
+          image: { __id: link.image },
+          is_part_of__release: { __id: 3000 },
+        })),
+      });
+    }
+    if (method === 'GET' && url.pathname === '/v7/device_type')
+      return response({ d: [{ id: 1, slug: 'generic-amd64' }] });
+    if (method === 'GET' && url.pathname === '/v7/organization') return response({ d: [{ id: 9, name: 'System' }] });
+    if (method === 'GET' && url.pathname === '/v7/application_type')
+      return response({ d: [{ id: 1, slug: 'default' }] });
+    if (method === 'GET' && url.pathname === '/v7/image') {
+      if (url.searchParams.get('$top') === '1') {
+        const filter = url.searchParams.get('$filter') ?? '';
+        if (!filter.includes('sha256:updater')) imageReadBackFilters.push(filter);
+        const excluded = [...filter.matchAll(/id ne (\d+)/g)].map((match) => Number(match[1]));
+        const hash = /content_hash eq '([^']*)'/.exec(filter)?.[1];
+        return response({
+          d: [...localImageRecords(), ...createdImages]
+            .filter((image) => !excluded.includes(image.id as number) && image.content_hash === hash)
+            .slice(0, 1),
+        });
+      }
+      return response({ d: localImageRecords() });
+    }
+    if (
+      method === 'GET' &&
+      ['/v7/device', '/v7/application', '/v7/service', '/v7/release', '/v7/release_image', '/v7/image_label'].includes(
+        url.pathname,
+      )
+    ) {
+      return response({ d: [] });
+    }
+    if (method === 'POST') {
+      const resource = url.pathname.split('/').pop()!;
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      writes.push({ resource, method, url: url.pathname, body });
+      const id = ids[resource] ?? 1;
+      ids[resource] = id + 1;
+      if (resource === 'image') {
+        createdImageIds.set(body.content_hash, id);
+        createdImages.push({ ...body, id });
+      }
+      // The updater image always gets a normal response so only the image under test exercises the read-back.
+      if (resource === 'image' && options.emptyImagePostBody && body.content_hash !== 'sha256:updater')
+        return new Response(undefined, { status: 201 });
+      return response({ d: [{ ...body, id }] }, 201);
+    }
+    if (method === 'PATCH' && /^\/v7\/(?:application|image|release)\(\d+\)$/.test(url.pathname)) {
+      const resource = url.pathname.split('/').pop()!.split('(')[0];
+      writes.push({
+        resource,
+        method,
+        url: url.pathname,
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      });
+      return new Response('OK', { status: 200 });
+    }
+    if (method === 'DELETE' && /^\/v7\/release_image\(\d+\)$/.test(url.pathname)) {
+      writes.push({ resource: 'release_image', method, url: url.pathname, body: {} });
+      return new Response('OK', { status: 200 });
+    }
+    throw new Error(`Unexpected request: ${method} ${url}`);
+  };
+
+  const manager = new BalenaOsSyncManager({
+    fetch: fetchMock,
+    apiUrl: () => 'https://api.openbalena.test',
+    apiVersion: () => 'v7',
+    apiSoftwareVersion: () => 'v43.5.4',
+    catalogApiUrl: () => 'https://api.balena-cloud.test',
+    registryHost: () => 'registry.openbalena.test',
+    setHostAppUpdaterRelation: async () => undefined,
+  });
+  manager.start('Bearer token', 9);
+  for (let attempt = 0; attempt < 100 && manager.getStatus().state === 'running'; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const status = manager.getStatus();
+  assert.equal(status.state, 'completed', JSON.stringify(status));
+  // The updater application's image is incidental to these tests, so only report the host image's writes.
+  const imageWrites = writes.filter(
+    ({ resource, body }) => resource === 'image' && body.content_hash !== 'sha256:updater',
+  );
+  return { writes, imageWrites, imageReadBackFilters, createdImageIds, status };
+};
+
+test('image sync does not repoint a same-hash image that lives in a different registry repository', async () => {
+  const { writes, imageWrites, createdImageIds } = await runImageSync({
+    localImages: [{ id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:same' }],
+    catalogLocation: 'registry2.balena-cloud.com/v2/bbb',
+    catalogHash: 'sha256:same',
+  });
+
+  assert.equal(
+    imageWrites.some(({ method, url }) => method === 'PATCH' && url === '/v7/image(41)'),
+    false,
+    'the already-deployed image record must keep its location',
+  );
+  assert.equal(imageWrites.length, 1);
+  assert.equal(imageWrites[0].method, 'POST');
+  assert.equal(imageWrites[0].body.is_stored_at__image_location, 'registry.openbalena.test/v2/bbb');
+  assert.equal(imageWrites[0].body.content_hash, 'sha256:same');
+  // The release must link to the newly created record, not to the old image 41.
+  const releaseImageTargets = writes
+    .filter(({ resource }) => resource === 'release_image')
+    .map(({ body }) => localRelationId(body.image));
+  assert.equal(releaseImageTargets.includes(createdImageIds.get('sha256:same')!), true);
+  assert.equal(releaseImageTargets.includes(41), false);
+});
+
+test('image sync leaves an identical image record untouched', async () => {
+  const { imageWrites } = await runImageSync({
+    localImages: [{ id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:same' }],
+    catalogLocation: 'registry.openbalena.test/v2/aaa',
+    catalogHash: 'sha256:same',
+  });
+
+  assert.deepEqual(imageWrites, []);
+});
+
+test('image sync does not reuse a same-path image whose content hash differs', async () => {
+  const { writes, imageWrites, createdImageIds } = await runImageSync({
+    localImages: [{ id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:old' }],
+    catalogLocation: 'registry2.balena-cloud.com/v2/aaa',
+    catalogHash: 'sha256:new',
+  });
+
+  assert.equal(
+    imageWrites.some(({ method }) => method === 'PATCH'),
+    false,
+  );
+  assert.equal(imageWrites.length, 1);
+  assert.equal(imageWrites[0].method, 'POST');
+  assert.equal(imageWrites[0].body.is_stored_at__image_location, 'registry.openbalena.test/v2/aaa');
+  assert.equal(imageWrites[0].body.content_hash, 'sha256:new');
+  const releaseImageTargets = writes
+    .filter(({ resource }) => resource === 'release_image')
+    .map(({ body }) => localRelationId(body.image));
+  assert.equal(releaseImageTargets.includes(createdImageIds.get('sha256:new')!), true);
+  assert.equal(releaseImageTargets.includes(41), false);
+});
+
+test('image sync only repoints the registry hostname of a matching image record', async () => {
+  const { imageWrites } = await runImageSync({
+    localImages: [{ id: 41, location: 'registry.previous.test/v2/aaa', hash: 'sha256:same' }],
+    catalogLocation: 'registry2.balena-cloud.com/v2/aaa',
+    catalogHash: 'sha256:same',
+  });
+
+  assert.deepEqual(
+    imageWrites.map(({ method, url, body }) => ({ method, url, body })),
+    [
+      {
+        method: 'PATCH',
+        url: '/v7/image(41)',
+        body: { is_stored_at__image_location: 'registry.openbalena.test/v2/aaa' },
+      },
+    ],
+  );
+});
+
+test('image create read-back excludes other records that share the content hash', async () => {
+  const { imageWrites, imageReadBackFilters } = await runImageSync({
+    localImages: [{ id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:same' }],
+    catalogLocation: 'registry2.balena-cloud.com/v2/bbb',
+    catalogHash: 'sha256:same',
+    emptyImagePostBody: true,
+  });
+
+  assert.equal(imageReadBackFilters.length, 1);
+  assert.match(imageReadBackFilters[0], /content_hash eq 'sha256:same'/);
+  assert.match(imageReadBackFilters[0], /\(id ne 41\)/);
+  assert.deepEqual(
+    imageWrites.map(({ method }) => method),
+    ['POST'],
+  );
+});
+
+const damagedReleaseOptions = {
+  localImages: [{ id: 41, location: 'registry.openbalena.test/v2/bbb', hash: 'sha256:same' }],
+  catalogLocation: 'registry2.balena-cloud.com/v2/aaa',
+  catalogHash: 'sha256:same',
+  existingHostRelease: true,
+};
+
+const hostLinkPosts = (writes: Array<{ resource: string; method: string; body: Record<string, unknown> }>) =>
+  writes.filter(
+    ({ resource, method, body }) =>
+      resource === 'release_image' && method === 'POST' && body.is_part_of__release === 3000,
+  );
+
+test('repairs a release whose link points at an image record that now lives in another repository', async () => {
+  const { writes, imageWrites, createdImageIds, status } = await runImageSync({
+    ...damagedReleaseOptions,
+    localLinks: [{ id: 77, image: 41 }],
+  });
+
+  assert.equal(
+    writes.some(({ resource, method, url }) => resource === 'image' && method === 'PATCH' && url === '/v7/image(41)'),
+    false,
+  );
+  assert.deepEqual(
+    imageWrites.map(({ method, body }) => [method, body.is_stored_at__image_location]),
+    [['POST', 'registry.openbalena.test/v2/aaa']],
+  );
+  assert.deepEqual(
+    hostLinkPosts(writes).map(({ body }) => body.image),
+    [createdImageIds.get('sha256:same')],
+  );
+  assert.deepEqual(
+    writes.filter(({ method }) => method === 'DELETE').map(({ url }) => url),
+    ['/v7/release_image(77)'],
+  );
+  assert.equal(status.processed, status.total);
+});
+
+test('a healthy resync of an existing release deletes nothing and creates no link', async () => {
+  const { writes, imageWrites } = await runImageSync({
+    ...damagedReleaseOptions,
+    localImages: [{ id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:same' }],
+    localLinks: [{ id: 77, image: 41 }],
+  });
+
+  assert.deepEqual(imageWrites, []);
+  assert.equal(
+    writes.some(({ method }) => method === 'DELETE'),
+    false,
+  );
+  assert.deepEqual(hostLinkPosts(writes), []);
+});
+
+test('keeps an existing link to an image of a service the catalog does not supply for that release', async () => {
+  const { writes } = await runImageSync({
+    ...damagedReleaseOptions,
+    localImages: [
+      { id: 41, location: 'registry.openbalena.test/v2/aaa', hash: 'sha256:same' },
+      { id: 42, location: 'registry.openbalena.test/v2/other', hash: 'sha256:other', service: 99 },
+    ],
+    localLinks: [{ id: 78, image: 42 }],
+  });
+
+  assert.equal(
+    writes.some(({ method }) => method === 'DELETE'),
+    false,
+  );
+});

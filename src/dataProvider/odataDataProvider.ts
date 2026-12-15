@@ -131,6 +131,18 @@ const legacyArrayValue = (value: unknown): unknown[] | undefined => {
     });
 };
 
+// Filter keys can come from the URL, so searches may only follow the relations the lists actually use.
+const SEARCHABLE_RELATIONS = new Set([
+  'application/app name',
+  'device/device name',
+  'service/service name',
+  'service install/device/device name',
+  'service install/installs-service/service name',
+]);
+// Every word adds one comparison per field. Longer input is cut off, which can only widen the result.
+const MAX_SEARCH_LENGTH = 100;
+const MAX_SEARCH_WORDS = 10;
+
 // A search field may point into a related record: 'device/device name' => device/any(x0:contains(tolower(x0/device_name),...))
 const searchComparison = (field: string, operator: string, value: unknown, prefix = '', depth = 0): string => {
   const [head, ...rest] = field.split('/');
@@ -150,6 +162,10 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
   if (!fields.length) {
     return undefined;
   }
+  const unsupported = fields.find((field) => field.includes('/') && !SEARCHABLE_RELATIONS.has(field));
+  if (unsupported) {
+    throw new Error(`Searching "${unsupported}" is not supported.`);
+  }
   if (typeof value !== 'string') {
     return operator === 'eq'
       ? group(
@@ -161,7 +177,7 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
   if (!value.trim()) {
     return undefined;
   }
-  const words = value.trim().split(/\s+/);
+  const words = value.trim().slice(0, MAX_SEARCH_LENGTH).split(/\s+/).slice(0, MAX_SEARCH_WORDS);
   return group(
     words.map((word) =>
       group(
@@ -176,7 +192,7 @@ const fullTextFilter = (key: string, value: unknown): string | undefined => {
 export const buildODataFilter = (filter: Record<string, unknown>): string => {
   const clauses: string[] = [];
   for (const [key, rawValue] of Object.entries(filter)) {
-    if (rawValue === undefined) {
+    if (rawValue === undefined || (key.startsWith('#') && typeof rawValue === 'string' && !rawValue.trim())) {
       continue;
     }
     const search = fullTextFilter(key, rawValue);

@@ -10,20 +10,32 @@ import {
   FunctionField,
   List,
   ReferenceField,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
   Toolbar,
   required,
   useGetManyReference,
+  useGetOne,
+  useRecordContext,
 } from 'react-admin';
 import { useCreateDeviceServiceVar, useModifyDeviceServiceVar } from '../lib/deviceServiceVar';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
 import Row from '../ui/Row';
+import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
 import VarNameInput from '../ui/VarNameInput';
 import SelectDevice from '../ui/SelectDevice';
 import SelectDeviceService from '../ui/SelectDeviceService';
+
+const searchFilters = [
+  <SearchInput
+    key='search'
+    source='#name,service install/device/device name,service install/installs-service/service name@ilike'
+    alwaysOn
+  />,
+];
 
 const DeviceServiceVarDatagrid: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => (
   <Datagrid
@@ -35,7 +47,7 @@ const DeviceServiceVarDatagrid: React.FC<{ embedded?: boolean }> = ({ embedded =
       '& .MuiTableCell-root': { px: embedded ? 1 : 2 },
       '& .column-name': { overflowWrap: 'anywhere' },
       '& .column-value': { width: embedded ? '34%' : '30%' },
-      '& .MuiTableCell-root:last-child': { width: 92 },
+      '& .MuiTableCell-root:last-child': { width: embedded ? 116 : 132 },
     }}
   >
     {!embedded && (
@@ -75,14 +87,14 @@ const DeviceServiceVarDatagrid: React.FC<{ embedded?: boolean }> = ({ embedded =
     />
 
     <Toolbar sx={{ background: 'none', p: 0, whiteSpace: 'nowrap' }}>
-      <EditButton label='' size='small' variant='outlined' />
-      <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' />
+      <EditButton label='' size='small' variant='outlined' state={useReturnState()} />
+      <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' redirect={false} />
     </Toolbar>
   </Datagrid>
 );
 
 export const DeviceServiceVarList: React.FC = () => (
-  <List title='Device Service Vars'>
+  <List title='Device Service Vars' filters={searchFilters} actions={<ReturnListActions />}>
     <DeviceServiceVarDatagrid />
   </List>
 );
@@ -104,10 +116,14 @@ export const DeviceServiceVarListForDevice: React.FC<{ deviceId: string | number
 
   return (
     <List
+      key={deviceId}
+      disableSyncWithLocation
       resource='device service environment variable'
       title='Device Service Vars'
+      filters={searchFilters}
       filter={{ 'service install@in': serviceInstallIds }}
       sx={{ width: '100%', minWidth: 0 }}
+      actions={<ReturnListActions record={{ device: deviceId }} />}
     >
       <DeviceServiceVarDatagrid embedded />
     </List>
@@ -118,7 +134,7 @@ export const DeviceServiceVarCreate: React.FC = (props) => {
   const createDeviceServiceVar = useCreateDeviceServiceVar();
 
   return (
-    <Create title='Create Device Service Var' redirect='list' transform={createDeviceServiceVar} {...props}>
+    <Create title='Create Device Service Var' redirect={useReturnTo()} transform={createDeviceServiceVar} {...props}>
       <SimpleForm>
         <Row>
           <SelectDevice label='Device' source='device' validate={required()} />
@@ -145,34 +161,46 @@ export const DeviceServiceVarCreate: React.FC = (props) => {
   );
 };
 
+const DeviceServiceVarEditForm: React.FC = () => {
+  const serviceInstallId = useRecordContext()?.['service install'];
+  // Service variables only reference the service install, so look up its device.
+  const { data: serviceInstall } = useGetOne(
+    'service install',
+    { id: serviceInstallId },
+    { enabled: serviceInstallId != null },
+  );
+
+  return (
+    <SimpleForm defaultValues={{ device: serviceInstall?.device }}>
+      <Row>
+        <SelectDevice label='Device' source='device' validate={required()} />
+
+        <FormDataConsumer>
+          {({ formData, ...rest }) =>
+            formData['device'] && (
+              <SelectDeviceService
+                label='Service'
+                source='service install'
+                device={formData.device}
+                validate={required()}
+              />
+            )
+          }
+        </FormDataConsumer>
+      </Row>
+
+      <VarNameInput resource='device service environment variable' validate={required()} />
+      <JsonValueInput label='Value' source='value' validate={required()} />
+    </SimpleForm>
+  );
+};
+
 export const DeviceServiceVarEdit: React.FC = () => {
   const modifyDeviceServiceVar = useModifyDeviceServiceVar();
 
   return (
-    <Edit transform={modifyDeviceServiceVar} title='Edit Device Service Var'>
-      <SimpleForm>
-        <Row>
-          <SelectDevice label='Device' source='device' validate={required()} />
-
-          <FormDataConsumer>
-            {({ formData, ...rest }) => {
-              return (
-                (formData['device'] || formData['service install']) && (
-                  <SelectDeviceService
-                    label='Service'
-                    source='service install'
-                    device={formData.device || -1}
-                    validate={required()}
-                  />
-                )
-              );
-            }}
-          </FormDataConsumer>
-        </Row>
-
-        <VarNameInput resource='device service environment variable' validate={required()} />
-        <JsonValueInput label='Value' source='value' validate={required()} />
-      </SimpleForm>
+    <Edit redirect={useReturnTo()} transform={modifyDeviceServiceVar} title='Edit Device Service Var'>
+      <DeviceServiceVarEditForm />
     </Edit>
   );
 };

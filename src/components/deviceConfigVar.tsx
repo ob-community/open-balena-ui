@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  AutocompleteInput,
   Create,
   Datagrid,
   DeleteButton,
@@ -9,7 +10,7 @@ import {
   List,
   ReferenceField,
   ReferenceInput,
-  SelectInput,
+  SearchInput,
   SimpleForm,
   TextField,
   TextInput,
@@ -17,25 +18,35 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import type { Identifier } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
+import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
 import VarNameInput from '../ui/VarNameInput';
+
+const searchFilters = [<SearchInput key='search' source='#name,device/device name@ilike' alwaysOn />];
 
 export const DeviceConfigVarList: React.FC = () => {
   let listProps: Record<string, unknown> = {
     title: 'Device Config Vars',
   };
 
+  let deviceId: Identifier | undefined;
+
   try {
     const showContext = useShowContext();
+    deviceId = showContext.record.id;
     listProps = {
       resource: 'device config variable',
-      filter: { device: showContext.record.id },
+      filter: { device: deviceId },
+      actions: <ReturnListActions record={{ device: deviceId }} />,
+      // Keep the filter state separate from the global list; the key below separates it per device.
+      disableSyncWithLocation: true,
     };
   } catch (e) {}
 
   return (
-    <List {...listProps}>
+    <List key={deviceId} filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />
@@ -54,8 +65,8 @@ export const DeviceConfigVarList: React.FC = () => {
         />
 
         <Toolbar>
-          <EditButton label='' size='small' variant='outlined' />
-          <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' />
+          <EditButton label='' size='small' variant='outlined' state={useReturnState()} />
+          <DeleteButton mutationMode='optimistic' label='' size='small' variant='outlined' redirect={false} />
         </Toolbar>
       </Datagrid>
     </List>
@@ -63,16 +74,22 @@ export const DeviceConfigVarList: React.FC = () => {
 };
 
 export const DeviceConfigVarCreate: React.FC = () => (
-  <Create title='Create Device Config Var' redirect='list'>
+  <Create title='Create Device Config Var' redirect={useReturnTo()}>
     <SimpleForm>
       <ReferenceInput
         source='device'
         reference='device'
         target='id'
-        perPage={1000}
+        perPage={25}
         sort={{ field: 'device name', order: 'ASC' }}
       >
-        <SelectInput optionText='device name' optionValue='id' validate={required()} fullWidth={true} />
+        <AutocompleteInput
+          optionText='device name'
+          optionValue='id'
+          validate={required()}
+          fullWidth={true}
+          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
+        />
       </ReferenceInput>
 
       <VarNameInput resource='device config variable' />
@@ -82,16 +99,22 @@ export const DeviceConfigVarCreate: React.FC = () => (
 );
 
 export const DeviceConfigVarEdit: React.FC = () => (
-  <Edit title='Edit Device Config Var'>
+  <Edit redirect={useReturnTo()} title='Edit Device Config Var'>
     <SimpleForm>
       <ReferenceInput
         source='device'
         reference='device'
         target='id'
-        perPage={1000}
+        perPage={25}
         sort={{ field: 'device name', order: 'ASC' }}
       >
-        <SelectInput optionText='device name' optionValue='id' validate={required()} fullWidth={true} />
+        <AutocompleteInput
+          optionText='device name'
+          optionValue='id'
+          validate={required()}
+          fullWidth={true}
+          filterToQuery={(searchText) => ({ 'device name@ilike': searchText })}
+        />
       </ReferenceInput>
 
       <VarNameInput resource='device config variable' />

@@ -1,5 +1,4 @@
 import { useTheme } from '@mui/material';
-import type { Theme } from '@mui/material/styles';
 import * as React from 'react';
 import {
   Create,
@@ -26,9 +25,11 @@ import {
   useGetOne,
   useRedirect,
   useListContext,
+  useReference,
   WithRecord,
   RecordContextProvider,
   FunctionFieldProps,
+  Identifier,
   PaginationProps,
   ListProps,
 } from 'react-admin';
@@ -43,11 +44,11 @@ import SelectOperatingSystem from '../ui/SelectOperatingSystem';
 import SemVerChip, { getSemver } from '../ui/SemVerChip';
 import versions from '../versions';
 import environment from '../lib/reactAppEnv';
-import { resolveDeviceTargetRelease } from '../lib/targetRelease';
+import { resolveDeviceTargetRelease, type TargetReleaseOrigin } from '../lib/targetRelease';
 import TargetReleaseIcon from '../ui/TargetReleaseIcon';
 import TargetReleaseTooltip from '../ui/TargetReleaseTooltip';
 import DeviceStructuredFilter from '../ui/DeviceStructuredFilter';
-import DeviceUpdateStatusIcon from '../ui/DeviceUpdateStatusIcon';
+import DeviceUpdateStatusIcon, { type DeviceUpdateStatus } from '../ui/DeviceUpdateStatusIcon';
 import { deviceOnlineStatusField, getDeviceOverallState, isDeviceOnline, isDeviceUpdating } from '../lib/deviceStatus';
 import ConnectionLastConnected from '../ui/ConnectionLastConnected';
 import DeviceListRefresh, { useDeviceListImageInstalls, VisibleDeviceDatagridRow } from '../ui/DeviceListRefresh';
@@ -93,22 +94,15 @@ export const VpnLastConnectedField: React.FC<Omit<FunctionFieldProps<any>, 'rend
   />
 );
 
-export const ReleaseField: React.FC<Omit<FunctionFieldProps<any>, 'render'>> = (props) => {
-  const theme = useTheme();
-
-  return (
-    <FunctionField
-      {...props}
-      render={(record, source) => <ReleaseFieldContent record={record} source={source} theme={theme} />}
-    />
-  );
-};
+export const ReleaseField: React.FC<Omit<FunctionFieldProps<any>, 'render'>> = (props) => (
+  <FunctionField {...props} render={(record, source) => <ReleaseFieldContent record={record} source={source} />} />
+);
 
 const ReleaseFieldContent: React.FC<{
   record: Record<string, any> | null;
   source?: string;
-  theme: Theme;
-}> = ({ record, source, theme }) => {
+}> = ({ record, source }) => {
+  const theme = useTheme();
   const listImageInstalls = useDeviceListImageInstalls(record?.id);
   const deviceRefresh = React.useContext(DeviceRefreshContext);
   const updatingImageInstalls =
@@ -126,12 +120,13 @@ const ReleaseFieldContent: React.FC<{
   } = useGetOne('application', { id: applicationId }, { enabled: shouldFetchFleet });
   const deviceUpdateReported = isDeviceUpdating(record);
 
-  if (shouldFetchFleet && isPending) {
-    return <p>Loading</p>;
-  }
-
-  if (shouldFetchFleet && error) {
-    return <p>ERROR</p>;
+  // The running release is known even while (or although) the target release is not.
+  if (shouldFetchFleet && (isPending || error)) {
+    return (
+      <ReferenceField label='Current Release' source={source} reference='release'>
+        <SemVerChip />
+      </ReferenceField>
+    );
   }
 
   const { targetReleaseId, origin } = resolveDeviceTargetRelease({
@@ -139,10 +134,6 @@ const ReleaseFieldContent: React.FC<{
     fleetRecord: fleet,
     pinField: isPinnedOnRelease,
   });
-
-  const targetField = '__targetReleaseId';
-  const augmentedRecord =
-    targetReleaseId !== record[targetField] ? { ...record, [targetField]: targetReleaseId } : record;
 
   const isTrackingLatest = origin === 'latest';
   const currentRelease = record[source];
@@ -155,53 +146,61 @@ const ReleaseFieldContent: React.FC<{
   const isUpToDate = hasTarget ? isTargetMatch : isTrackingLatest;
   const isUpdating = deviceUpdateReported || isDeviceUpdating(record, updatingImageInstalls);
   const updateStatus = isUpToDate ? undefined : isUpdating ? 'updating' : 'outdated';
-  const chipIcon = isUpToDate && hasTarget ? <TargetReleaseIcon origin={origin} fontSize='small' /> : undefined;
-  const isOnline = isDeviceOnline(record);
-  const updateStatusColor =
+  const chipIcon = updateStatus ? (
+    <DeviceUpdateStatusIcon status={updateStatus} fontSize='small' />
+  ) : hasTarget ? (
+    <TargetReleaseIcon origin={origin} fontSize='small' />
+  ) : undefined;
+  // Highlight online devices that are not on their target release; offline devices cannot update anyway.
+  // The theme pins every chip's background and label colour, so the highlight has to override both.
+  const highlight =
     updateStatus === 'updating'
-      ? theme.palette.info.main
-      : updateStatus === 'outdated'
-        ? isOnline
-          ? theme.palette.warning.main
-          : theme.palette.common.white
-        : theme.palette.text.primary;
+      ? theme.palette.info
+      : updateStatus === 'outdated' && isDeviceOnline(record)
+        ? theme.palette.warning
+        : undefined;
+  const chipSx = highlight && {
+    'background': highlight.main,
+    '.MuiChip-label, .MuiChip-icon': { color: `${highlight.contrastText} !important` },
+  };
 
   return (
-    <RecordContextProvider value={augmentedRecord}>
-      <ReferenceField label='Current Release' source='is running-release' reference='release'>
-        <SemVerChip icon={chipIcon} sx={{ position: 'relative', top: '-5px' }} withTooltip={false} />
-      </ReferenceField>
-
-      {record[source] &&
-        (targetReleaseId !== undefined && targetReleaseId !== null ? (
-          <ReferenceField reference='release' source={targetField} link={false}>
-            <TargetReleaseTooltip origin={origin} status={updateStatus}>
-              <span
-                style={{
-                  position: 'relative',
-                  top: '3px',
-                  left: '3px',
-                  color: updateStatusColor,
-                }}
-              >
-                {updateStatus && <DeviceUpdateStatusIcon status={updateStatus} />}
-              </span>
-            </TargetReleaseTooltip>
+    <DeviceTargetReleaseTooltip targetReleaseId={targetReleaseId} origin={origin} status={updateStatus}>
+      <span>
+        <RecordContextProvider value={record}>
+          <ReferenceField label='Current Release' source={source} reference='release'>
+            <SemVerChip icon={chipIcon} sx={chipSx} withTooltip={false} />
           </ReferenceField>
-        ) : (
-          <TargetReleaseTooltip origin={origin} status={updateStatus} fallbackDetail='Tracking latest release'>
-            <span
-              style={{
-                position: 'relative',
-                top: '3px',
-                left: '3px',
-                color: updateStatusColor,
-              }}
-            >
-              {updateStatus && <DeviceUpdateStatusIcon status={updateStatus} />}
-            </span>
-          </TargetReleaseTooltip>
-        ))}
+        </RecordContextProvider>
+      </span>
+    </DeviceTargetReleaseTooltip>
+  );
+};
+
+// Looks up the target release for the tooltip only; the children render regardless of the outcome.
+const DeviceTargetReleaseTooltip: React.FC<{
+  targetReleaseId?: Identifier;
+  origin: TargetReleaseOrigin;
+  status?: DeviceUpdateStatus;
+  children: React.ReactElement;
+}> = ({ targetReleaseId, children, ...props }) => {
+  const hasTarget = targetReleaseId != null;
+  const { referenceRecord, isLoading } = useReference({
+    reference: 'release',
+    id: targetReleaseId as Identifier,
+    options: { enabled: hasTarget },
+  });
+  const fallbackDetail = !hasTarget
+    ? 'Tracking latest release'
+    : isLoading
+      ? 'Loading target release'
+      : 'Target release unavailable';
+
+  return (
+    <RecordContextProvider value={referenceRecord}>
+      <TargetReleaseTooltip fallbackDetail={fallbackDetail} {...props}>
+        {children}
+      </TargetReleaseTooltip>
     </RecordContextProvider>
   );
 };

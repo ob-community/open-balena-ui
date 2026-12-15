@@ -8,8 +8,6 @@ import type { TargetReleaseOrigin } from '../lib/targetRelease';
 import { getTargetOriginLabel } from '../lib/targetRelease';
 import { getSemver } from './SemVerChip';
 
-const EMPTY_RECORD: Record<string, any> = {};
-
 interface TargetReleaseTooltipProps {
   origin: TargetReleaseOrigin;
   status?: DeviceUpdateStatus;
@@ -18,8 +16,9 @@ interface TargetReleaseTooltipProps {
 }
 
 const TargetReleaseTooltip: React.FC<TargetReleaseTooltipProps> = ({ origin, status, fallbackDetail, children }) => {
-  const releaseRecord = useRecordContext<Record<string, any>>(EMPTY_RECORD);
-  const resolvedRecord: Record<string, any> | undefined = releaseRecord === EMPTY_RECORD ? undefined : releaseRecord;
+  const contextRecord = useRecordContext<Record<string, any>>();
+  // Without a target release the context holds the device or fleet, which would read as version 0.0.0.
+  const resolvedRecord = contextRecord?.['semver major'] != null ? contextRecord : undefined;
   const detail = resolvedRecord ? getSemver(resolvedRecord) : (fallbackDetail ?? 'Tracking latest release');
   const commit = resolvedRecord?.commit;
   const detailLine = commit ? `${detail} (${String(commit).slice(0, 7)})` : detail;

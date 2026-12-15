@@ -25,9 +25,11 @@ import {
   useGetOne,
   useRedirect,
   useListContext,
+  useReference,
   WithRecord,
   RecordContextProvider,
   FunctionFieldProps,
+  Identifier,
   PaginationProps,
   ListProps,
 } from 'react-admin';
@@ -42,11 +44,11 @@ import SelectOperatingSystem from '../ui/SelectOperatingSystem';
 import SemVerChip, { getSemver } from '../ui/SemVerChip';
 import versions from '../versions';
 import environment from '../lib/reactAppEnv';
-import { resolveDeviceTargetRelease } from '../lib/targetRelease';
+import { resolveDeviceTargetRelease, type TargetReleaseOrigin } from '../lib/targetRelease';
 import TargetReleaseIcon from '../ui/TargetReleaseIcon';
 import TargetReleaseTooltip from '../ui/TargetReleaseTooltip';
 import DeviceStructuredFilter from '../ui/DeviceStructuredFilter';
-import DeviceUpdateStatusIcon from '../ui/DeviceUpdateStatusIcon';
+import DeviceUpdateStatusIcon, { type DeviceUpdateStatus } from '../ui/DeviceUpdateStatusIcon';
 import { deviceOnlineStatusField, getDeviceOverallState, isDeviceOnline, isDeviceUpdating } from '../lib/deviceStatus';
 import ConnectionLastConnected from '../ui/ConnectionLastConnected';
 import DeviceListRefresh, { useDeviceListImageInstalls, VisibleDeviceDatagridRow } from '../ui/DeviceListRefresh';
@@ -118,12 +120,13 @@ const ReleaseFieldContent: React.FC<{
   } = useGetOne('application', { id: applicationId }, { enabled: shouldFetchFleet });
   const deviceUpdateReported = isDeviceUpdating(record);
 
-  if (shouldFetchFleet && isPending) {
-    return <p>Loading</p>;
-  }
-
-  if (shouldFetchFleet && error) {
-    return <p>ERROR</p>;
+  // The running release is known even while (or although) the target release is not.
+  if (shouldFetchFleet && (isPending || error)) {
+    return (
+      <ReferenceField label='Current Release' source={source} reference='release'>
+        <SemVerChip />
+      </ReferenceField>
+    );
   }
 
   const { targetReleaseId, origin } = resolveDeviceTargetRelease({
@@ -131,10 +134,6 @@ const ReleaseFieldContent: React.FC<{
     fleetRecord: fleet,
     pinField: isPinnedOnRelease,
   });
-
-  const targetField = '__targetReleaseId';
-  const augmentedRecord =
-    targetReleaseId !== record[targetField] ? { ...record, [targetField]: targetReleaseId } : record;
 
   const isTrackingLatest = origin === 'latest';
   const currentRelease = record[source];
@@ -165,30 +164,43 @@ const ReleaseFieldContent: React.FC<{
     '.MuiChip-label, .MuiChip-icon': { color: `${highlight.contrastText} !important` },
   };
 
-  // The tooltip reads the target release from the record context, the chip shows the running release of the device.
-  const chip = (
-    <span>
-      <RecordContextProvider value={augmentedRecord}>
-        <ReferenceField label='Current Release' source='is running-release' reference='release'>
-          <SemVerChip icon={chipIcon} sx={chipSx} withTooltip={false} />
-        </ReferenceField>
-      </RecordContextProvider>
-    </span>
+  return (
+    <DeviceTargetReleaseTooltip targetReleaseId={targetReleaseId} origin={origin} status={updateStatus}>
+      <span>
+        <RecordContextProvider value={record}>
+          <ReferenceField label='Current Release' source={source} reference='release'>
+            <SemVerChip icon={chipIcon} sx={chipSx} withTooltip={false} />
+          </ReferenceField>
+        </RecordContextProvider>
+      </span>
+    </DeviceTargetReleaseTooltip>
   );
+};
+
+// Looks up the target release for the tooltip only; the children render regardless of the outcome.
+const DeviceTargetReleaseTooltip: React.FC<{
+  targetReleaseId?: Identifier;
+  origin: TargetReleaseOrigin;
+  status?: DeviceUpdateStatus;
+  children: React.ReactElement;
+}> = ({ targetReleaseId, children, ...props }) => {
+  const hasTarget = targetReleaseId != null;
+  const { referenceRecord, isLoading } = useReference({
+    reference: 'release',
+    id: targetReleaseId as Identifier,
+    options: { enabled: hasTarget },
+  });
+  const fallbackDetail = !hasTarget
+    ? 'Tracking latest release'
+    : isLoading
+      ? 'Loading target release'
+      : 'Target release unavailable';
 
   return (
-    <RecordContextProvider value={augmentedRecord}>
-      {hasTarget ? (
-        <ReferenceField reference='release' source={targetField} link={false}>
-          <TargetReleaseTooltip origin={origin} status={updateStatus}>
-            {chip}
-          </TargetReleaseTooltip>
-        </ReferenceField>
-      ) : (
-        <TargetReleaseTooltip origin={origin} status={updateStatus} fallbackDetail='Tracking latest release'>
-          {chip}
-        </TargetReleaseTooltip>
-      )}
+    <RecordContextProvider value={referenceRecord}>
+      <TargetReleaseTooltip fallbackDetail={fallbackDetail} {...props}>
+        {children}
+      </TargetReleaseTooltip>
     </RecordContextProvider>
   );
 };

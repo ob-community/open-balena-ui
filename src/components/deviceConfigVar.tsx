@@ -23,7 +23,7 @@ import JsonValueInput from '../ui/JsonValueInput';
 import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
 import VarNameInput from '../ui/VarNameInput';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,device/device name@ilike' alwaysOn />];
+const searchFilters = [<SearchInput key='search' source='#name,device/device name@ilike' alwaysOn />];
 
 export const DeviceConfigVarList: React.FC = () => {
   let listProps: Record<string, unknown> = {

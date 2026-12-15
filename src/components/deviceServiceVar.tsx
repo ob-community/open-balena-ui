@@ -27,7 +27,13 @@ import VarNameInput from '../ui/VarNameInput';
 import SelectDevice from '../ui/SelectDevice';
 import SelectDeviceService from '../ui/SelectDeviceService';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,service install/device/device name,service install/installs-service/service name@ilike' alwaysOn />];
+const searchFilters = [
+  <SearchInput
+    key='search'
+    source='#name,service install/device/device name,service install/installs-service/service name@ilike'
+    alwaysOn
+  />,
+];
 
 const DeviceServiceVarDatagrid: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => (
   <Datagrid

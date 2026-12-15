@@ -25,7 +25,7 @@ import VarNameInput from '../ui/VarNameInput';
 
 const uniqueIssueMessage = 'This ConfigVar is already present for this Fleet';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,application/app name@ilike' alwaysOn />];
+const searchFilters = [<SearchInput key='search' source='#name,application/app name@ilike' alwaysOn />];
 
 export const FleetConfigVarList: React.FC = () => {
   return (

@@ -24,7 +24,7 @@ import JsonValueInput from '../ui/JsonValueInput';
 import Row from '../ui/Row';
 import VarNameInput from '../ui/VarNameInput';
 
-const searchFilters = [<SearchInput key='search' source='#name,value,service/service name@ilike' alwaysOn />];
+const searchFilters = [<SearchInput key='search' source='#name,service/service name@ilike' alwaysOn />];
 
 export const ServiceEnvVarList: React.FC = () => {
   return (

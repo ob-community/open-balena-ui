@@ -20,7 +20,7 @@ import ReleaseImageInput from '../ui/ReleaseImageInput';
 import Row from '../ui/Row';
 import SemVerChip from '../ui/SemVerChip';
 
-const searchFilters = [<SearchInput key='search' source='#name,value@ilike' alwaysOn />];
+const searchFilters = [<SearchInput key='search' source='name@ilike' alwaysOn />];
 
 export const ImageEnvVarList: React.FC = () => {
   return (

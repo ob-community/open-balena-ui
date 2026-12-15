@@ -17,6 +17,8 @@ import {
   Toolbar,
   required,
   useGetManyReference,
+  useGetOne,
+  useRecordContext,
 } from 'react-admin';
 import { useCreateDeviceServiceVar, useModifyDeviceServiceVar } from '../lib/deviceServiceVar';
 import CopyChip from '../ui/CopyChip';
@@ -159,34 +161,46 @@ export const DeviceServiceVarCreate: React.FC = (props) => {
   );
 };
 
+const DeviceServiceVarEditForm: React.FC = () => {
+  const serviceInstallId = useRecordContext()?.['service install'];
+  // Service variables only reference the service install, so look up its device.
+  const { data: serviceInstall } = useGetOne(
+    'service install',
+    { id: serviceInstallId },
+    { enabled: serviceInstallId != null },
+  );
+
+  return (
+    <SimpleForm defaultValues={{ device: serviceInstall?.device }}>
+      <Row>
+        <SelectDevice label='Device' source='device' validate={required()} />
+
+        <FormDataConsumer>
+          {({ formData, ...rest }) =>
+            formData['device'] && (
+              <SelectDeviceService
+                label='Service'
+                source='service install'
+                device={formData.device}
+                validate={required()}
+              />
+            )
+          }
+        </FormDataConsumer>
+      </Row>
+
+      <VarNameInput resource='device service environment variable' validate={required()} />
+      <JsonValueInput label='Value' source='value' validate={required()} />
+    </SimpleForm>
+  );
+};
+
 export const DeviceServiceVarEdit: React.FC = () => {
   const modifyDeviceServiceVar = useModifyDeviceServiceVar();
 
   return (
     <Edit redirect={useReturnTo()} transform={modifyDeviceServiceVar} title='Edit Device Service Var'>
-      <SimpleForm>
-        <Row>
-          <SelectDevice label='Device' source='device' validate={required()} />
-
-          <FormDataConsumer>
-            {({ formData, ...rest }) => {
-              return (
-                (formData['device'] || formData['service install']) && (
-                  <SelectDeviceService
-                    label='Service'
-                    source='service install'
-                    device={formData.device || -1}
-                    validate={required()}
-                  />
-                )
-              );
-            }}
-          </FormDataConsumer>
-        </Row>
-
-        <VarNameInput resource='device service environment variable' validate={required()} />
-        <JsonValueInput label='Value' source='value' validate={required()} />
-      </SimpleForm>
+      <DeviceServiceVarEditForm />
     </Edit>
   );
 };

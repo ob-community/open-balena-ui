@@ -114,6 +114,8 @@ export const DeviceServiceVarListForDevice: React.FC<{ deviceId: string | number
 
   return (
     <List
+      key={deviceId}
+      disableSyncWithLocation
       resource='device service environment variable'
       title='Device Service Vars'
       filters={searchFilters}

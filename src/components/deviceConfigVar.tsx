@@ -18,6 +18,7 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
+import type { Identifier } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import JsonValueInput from '../ui/JsonValueInput';
 import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
@@ -30,17 +31,22 @@ export const DeviceConfigVarList: React.FC = () => {
     title: 'Device Config Vars',
   };
 
+  let deviceId: Identifier | undefined;
+
   try {
     const showContext = useShowContext();
+    deviceId = showContext.record.id;
     listProps = {
       resource: 'device config variable',
-      filter: { device: showContext.record.id },
-      actions: <ReturnListActions record={{ device: showContext.record.id }} />,
+      filter: { device: deviceId },
+      actions: <ReturnListActions record={{ device: deviceId }} />,
+      // Keep the filter state separate from the global list; the key below separates it per device.
+      disableSyncWithLocation: true,
     };
   } catch (e) {}
 
   return (
-    <List filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
+    <List key={deviceId} filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />

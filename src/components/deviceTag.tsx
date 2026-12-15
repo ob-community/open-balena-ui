@@ -18,7 +18,7 @@ import {
   required,
   useShowContext,
 } from 'react-admin';
-import type { ListProps } from 'react-admin';
+import type { Identifier, ListProps } from 'react-admin';
 import CopyChip from '../ui/CopyChip';
 import Row from '../ui/Row';
 import { ReturnListActions, useReturnState, useReturnTo } from '../ui/returnTo';
@@ -30,20 +30,25 @@ export const DeviceTagList = () => {
     title: 'Device Tags',
   };
 
+  let deviceId: Identifier | undefined;
+
   try {
     const showContext = useShowContext();
     if (showContext?.record?.id != null) {
+      deviceId = showContext.record.id;
       listProps = {
         ...listProps,
         resource: 'device tag',
-        filter: { device: showContext.record.id },
-        actions: <ReturnListActions record={{ device: showContext.record.id }} />,
+        filter: { device: deviceId },
+        actions: <ReturnListActions record={{ device: deviceId }} />,
+        // Keep the filter state separate from the global list; the key below separates it per device.
+        disableSyncWithLocation: true,
       };
     }
   } catch (error) {}
 
   return (
-    <List filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
+    <List key={deviceId} filters={searchFilters} actions={<ReturnListActions />} {...listProps}>
       <Datagrid size='medium' rowClick={false}>
         <ReferenceField label='Device' source='device' reference='device'>
           <TextField source='device name' />

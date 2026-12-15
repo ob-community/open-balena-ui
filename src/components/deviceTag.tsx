@@ -82,7 +82,7 @@ export const DeviceTagCreate: React.FC = () => (
         source='device'
         reference='device'
         target='id'
-        perPage={1000}
+        perPage={25}
         sort={{ field: 'device name', order: 'ASC' }}
       >
         <AutocompleteInput
@@ -109,7 +109,7 @@ export const DeviceTagEdit: React.FC = () => (
         source='device'
         reference='device'
         target='id'
-        perPage={1000}
+        perPage={25}
         sort={{ field: 'device name', order: 'ASC' }}
       >
         <AutocompleteInput

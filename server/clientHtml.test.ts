@@ -200,6 +200,7 @@ test('runtime environment injection preserves the allowlist, escaping and actual
   assert.ok(serialized);
   assert.deepEqual(JSON.parse(serialized), {
     REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED: 'true',
+    REACT_APP_OPEN_BALENA_SSH_KEY_TYPE: 'ed25519',
     REACT_APP_OPEN_BALENA_API_URL: 'https://api.example.test',
     REACT_APP_BANNER_IMAGE: banner,
   });
@@ -216,4 +217,41 @@ test('placeholder-free HTML remains unchanged and an unavailable remote backend 
     await (await fetch(`${unavailable.baseUrl}/`)).text(),
     /"REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED":"false"/,
   );
+});
+
+const injectedEnvironment = async (baseUrl: string): Promise<Record<string, string>> => {
+  const html = await (await fetch(`${baseUrl}/`)).text();
+  const serialized = /window\.__OBUI_ENV__ = Object\.freeze\((.*?)\);/.exec(html)?.[1];
+  assert.ok(serialized);
+  return JSON.parse(serialized) as Record<string, string>;
+};
+
+test('the validated SSH key type is injected without exposing raw or spoofed key-type values', async (t) => {
+  const ecdsa = await fixture(t, {
+    env: {
+      OPEN_BALENA_SSH_KEY_TYPE: 'ecdsa',
+      REACT_APP_OPEN_BALENA_REMOTE_URL: 'https://remote.example.test',
+    },
+  });
+  const environment = await injectedEnvironment(ecdsa.baseUrl);
+  assert.equal(environment.REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, 'ecdsa');
+  assert.equal(environment.OPEN_BALENA_SSH_KEY_TYPE, undefined);
+  // Remote-mode selection is unchanged by the key type.
+  assert.equal(environment.REACT_APP_OPEN_BALENA_REMOTE_URL, 'https://remote.example.test');
+  assert.equal(environment.REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED, 'false');
+
+  const spoofed = await fixture(t, { env: { REACT_APP_OPEN_BALENA_SSH_KEY_TYPE: 'rsa' } });
+  assert.equal((await injectedEnvironment(spoofed.baseUrl)).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, 'ed25519');
+
+  const explicit = await fixture(t, { env: { OPEN_BALENA_SSH_KEY_TYPE: 'ed25519' }, sshKeyType: 'ecdsa' });
+  assert.equal((await injectedEnvironment(explicit.baseUrl)).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, 'ecdsa');
+});
+
+test('an invalid or empty OPEN_BALENA_SSH_KEY_TYPE fails when the client router is created', () => {
+  for (const value of ['', 'rsa', 'ECDSA']) {
+    assert.throws(
+      () => createClientRouter({ env: { OPEN_BALENA_SSH_KEY_TYPE: value } }),
+      /OPEN_BALENA_SSH_KEY_TYPE must be one of: ed25519, ecdsa\./,
+    );
+  }
 });

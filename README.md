@@ -212,6 +212,21 @@ unchanged. See [OS_AND_SUPERVISOR_UPDATES.md](./OS_AND_SUPERVISOR_UPDATES.md) fo
   An explicitly empty runtime value overrides a legacy URL embedded at build time; an absent runtime setting retains
   the build-time default. Legacy mode retains its fullscreen control even when the built-in gateway is also configured.
 
+- `OPEN_BALENA_SSH_KEY_TYPE` Algorithm of the temporary SSH **user authentication** keys that the UI generates for
+  device terminals and file transfers. One setting applies to both the legacy `open-balena-remote` flow and the
+  built-in gateway. Allowed values:
+  - `ed25519` (default when unset): unchanged existing behavior.
+  - `ecdsa`: fresh NIST P-256 keys (`ecdsa-sha2-nistp256`), for devices whose `sshd` policy does not accept Ed25519
+    user keys (for example, restricted FIPS-provider configurations that allow only RSA/SHA-2 and ECDSA P-256).
+
+  Any other value, including an explicitly empty one, stops the server at startup; the UI never falls back to another
+  algorithm. The value is read at runtime: the server injects only the validated enum into the page as
+  `REACT_APP_OPEN_BALENA_SSH_KEY_TYPE`, so switching it needs a restart, not a rebuild, and no database migration. A
+  build-time `OPEN_BALENA_SSH_KEY_TYPE` only sets the default for pages not served by the UI server (such as the Vite
+  dev server). In legacy mode, ECDSA keys are generated in the browser with Web Crypto, which requires the UI to be
+  served over HTTPS (or `localhost`). This setting does not change SSH host keys, transport algorithms, host-key
+  verification or authorization. No open-balena-remote or VPN change is needed.
+
 - `REACT_APP_OPEN_BALENA_API_URL` The URL (accessible to API) of the `open-balena-api` instance, i.e.
   `https://api.openbalena.local`
 

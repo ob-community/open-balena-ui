@@ -43,6 +43,11 @@ const env = {
   get REACT_APP_OPEN_BALENA_REMOTE_URL() {
     return readEnv('REACT_APP_OPEN_BALENA_REMOTE_URL', true);
   },
+  // Raw value; validate with parseSshKeyType. The UI server derives it from the validated OPEN_BALENA_SSH_KEY_TYPE.
+  // An explicitly empty runtime value is kept (and rejected) rather than replaced by the build-time value.
+  get REACT_APP_OPEN_BALENA_SSH_KEY_TYPE() {
+    return readEnv('REACT_APP_OPEN_BALENA_SSH_KEY_TYPE', true);
+  },
   get REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED() {
     return readEnv('REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED') === 'true';
   },

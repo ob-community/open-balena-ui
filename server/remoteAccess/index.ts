@@ -104,7 +104,12 @@ export const createRemoteAccessBackend = (config = loadRemoteAccessConfig()): Re
     maxPerUser: config.maxPendingTicketsPerUser,
     maxTotal: config.maxPendingTickets,
   });
-  const keys = new UserSshKeyManager(config.postgrestUrl, config.keyIdleTtlMs, config.connectTimeoutMs);
+  const keys = new UserSshKeyManager(
+    config.postgrestUrl,
+    config.keyIdleTtlMs,
+    config.connectTimeoutMs,
+    config.sshKeyType,
+  );
   const quota = new OperationQuota(config.maxOperationsPerUser);
   const webSockets = new WebSocketServer({
     noServer: true,

@@ -53,3 +53,19 @@ test('empty overrides only apply to the remote URL and other settings retain bui
     false,
   );
 });
+
+test('runtime SSH key type overrides the build default, and an explicit empty runtime value is not replaced', () => {
+  const build = { REACT_APP_OPEN_BALENA_SSH_KEY_TYPE: 'ed25519' };
+  assert.equal(
+    loadEnvironment(build, { REACT_APP_OPEN_BALENA_SSH_KEY_TYPE: 'ecdsa' }).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE,
+    'ecdsa',
+  );
+  assert.equal(loadEnvironment(build, {}).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, 'ed25519');
+  assert.equal(loadEnvironment(build).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, 'ed25519');
+  // Kept so that key generation rejects it rather than silently using the build-time algorithm.
+  assert.equal(
+    loadEnvironment(build, { REACT_APP_OPEN_BALENA_SSH_KEY_TYPE: '' }).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE,
+    '',
+  );
+  assert.equal(loadEnvironment({}, {}).REACT_APP_OPEN_BALENA_SSH_KEY_TYPE, undefined);
+});

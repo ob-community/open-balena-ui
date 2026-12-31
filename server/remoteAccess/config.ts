@@ -12,6 +12,7 @@ export interface RemoteAccessConfig {
   targetPort: number;
   connectTimeoutMs: number;
   keyIdleTtlMs: number;
+  sshKeyType: SshKeyType;
   ticketTtlMs: number;
   maxPendingTicketsPerUser: number;
   maxPendingTickets: number;
@@ -125,6 +126,7 @@ export const loadRemoteAccessConfig = (environment: NodeJS.ProcessEnv = process.
     targetPort: integer(environment.OPEN_BALENA_SSH_TARGET_PORT, 22222, 1),
     connectTimeoutMs: integer(environment.OPEN_BALENA_REMOTE_CONNECT_TIMEOUT_MS, 15_000, 100),
     keyIdleTtlMs: integer(environment.OPEN_BALENA_SSH_KEY_IDLE_TTL_MS, 600_000, 0),
+    sshKeyType: parseSshKeyType(environment.OPEN_BALENA_SSH_KEY_TYPE),
     ticketTtlMs: integer(environment.OPEN_BALENA_REMOTE_TICKET_TTL_MS, 30_000, 1_000),
     maxPendingTicketsPerUser: integer(environment.OPEN_BALENA_REMOTE_MAX_PENDING_TICKETS_PER_USER, 8, 1),
     maxPendingTickets: integer(environment.OPEN_BALENA_REMOTE_MAX_PENDING_TICKETS, 1024, 1),
@@ -142,3 +144,4 @@ export const loadRemoteAccessConfig = (environment: NodeJS.ProcessEnv = process.
   };
 };
 import { createTrustedProxyPolicy, type TrustedProxyPolicy } from './clientAddress';
+import { parseSshKeyType, type SshKeyType } from '../../src/lib/sshKeyType';

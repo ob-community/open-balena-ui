@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSshKeyType } from './src/lib/sshKeyType';
 
 const clientEnvironmentVariables = [
   'REACT_APP_BANNER_IMAGE',
@@ -23,6 +24,11 @@ export default defineConfig(({ mode }) => {
   clientBuildEnvironment.REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED = rawEnv.OPEN_BALENA_TUNNEL_URL
     ? 'true'
     : 'false';
+  // Build-time default for HTML not served by the UI server (e.g. the Vite dev server). The UI server always injects
+  // the validated runtime OPEN_BALENA_SSH_KEY_TYPE, which takes precedence. Invalid values fail the build.
+  if (rawEnv.OPEN_BALENA_SSH_KEY_TYPE !== undefined) {
+    clientBuildEnvironment.REACT_APP_OPEN_BALENA_SSH_KEY_TYPE = parseSshKeyType(rawEnv.OPEN_BALENA_SSH_KEY_TYPE);
+  }
   const port = Number(rawEnv.PORT ?? process.env.PORT ?? 3000);
   const previewPort = Number(rawEnv.PORT ?? process.env.PORT ?? 4173);
 

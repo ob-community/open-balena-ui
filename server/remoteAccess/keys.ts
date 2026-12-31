@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import sshKey from 'micro-key-producer/ssh.js';
+import { utils as sshUtils } from 'ssh2';
+import { DEFAULT_SSH_KEY_TYPE, type SshKeyType } from '../../src/lib/sshKeyType';
 import type { RemoteIdentity } from './auth';
 
 interface KeyEntry {
@@ -22,6 +24,23 @@ export const generateEd25519SshKey = (): { privateKey: string; publicKey: string
   return { privateKey, publicKey };
 };
 
+/** Fresh NIST P-256 pair: OpenSSH-format private key (readable by ssh2) and `ecdsa-sha2-nistp256` public key. */
+export const generateEcdsaP256SshKey = (): { privateKey: string; publicKey: string } => {
+  const pair = sshUtils.generateKeyPairSync('ecdsa', { bits: 256, comment: 'open-balena-ui' });
+  return { privateKey: pair.private, publicKey: pair.public };
+};
+
+export const generateSshKey = (type: SshKeyType): { privateKey: string; publicKey: string } => {
+  switch (type) {
+    case 'ed25519':
+      return generateEd25519SshKey();
+    case 'ecdsa':
+      return generateEcdsaP256SshKey();
+    default:
+      throw new Error('Unsupported SSH key type.');
+  }
+};
+
 export class UserSshKeyManager {
   private readonly entries = new Map<number, KeyEntry>();
   private readonly operations = new Map<number, Promise<void>>();
@@ -33,6 +52,7 @@ export class UserSshKeyManager {
     private readonly postgrestUrl: string,
     private readonly idleTtlMs: number,
     private readonly connectTimeoutMs = 15_000,
+    private readonly keyType: SshKeyType = DEFAULT_SSH_KEY_TYPE,
   ) {}
 
   public async acquire(identity: RemoteIdentity, signal?: AbortSignal): Promise<KeyLease> {
@@ -138,7 +158,7 @@ export class UserSshKeyManager {
 
   private async create(identity: RemoteIdentity): Promise<KeyEntry> {
     await this.cleanupOrphans(identity);
-    const key = generateEd25519SshKey();
+    const key = generateSshKey(this.keyType);
     const body = await this.request(
       `${this.postgrestUrl}/${encodeURIComponent('user-has-public key')}`,
       {

@@ -7,8 +7,12 @@ import { bootstrapGlobalAdminFromEnvironment } from './bootstrapGlobalAdmin';
 import { createRemoteAccessBackend, type RemoteAccessBackend } from './remoteAccess';
 import { attachUnavailableRemoteUpgrade } from './remoteAccess/unavailable';
 import { createTrustedProxyPolicy } from './remoteAccess/clientAddress';
+import { parseSshKeyType } from '../src/lib/sshKeyType';
 
 dotenv.config();
+
+// Shared by the legacy browser flow and the built-in gateway; an invalid value stops startup (fail closed).
+const SSH_KEY_TYPE = parseSshKeyType(process.env.OPEN_BALENA_SSH_KEY_TYPE);
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = '0.0.0.0';
@@ -31,7 +35,9 @@ if (!remoteAccess) {
   attachUnavailableRemoteUpgrade(server);
 }
 app.use(createApiRouter(remoteAccess?.router));
-app.use(createClientRouter({ clientDir: CLIENT_DIR, remoteAccessEnabled: Boolean(remoteAccess) }));
+app.use(
+  createClientRouter({ clientDir: CLIENT_DIR, remoteAccessEnabled: Boolean(remoteAccess), sshKeyType: SSH_KEY_TYPE }),
+);
 
 const start = async (): Promise<void> => {
   await bootstrapGlobalAdminFromEnvironment();

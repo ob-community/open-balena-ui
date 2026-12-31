@@ -3,8 +3,8 @@ import React from 'react';
 import { Form, SelectInput, useAuthProvider, useDataProvider, useNotify, useRecordContext } from 'react-admin';
 import type { DataProvider, Identifier } from 'react-admin';
 import environment from '../lib/reactAppEnv';
-import ssh from 'micro-key-producer/ssh.js';
-import { randomBytes } from 'micro-key-producer/utils.js';
+import { generateSshKey } from '../lib/sshKeys';
+import { parseSshKeyType } from '../lib/sshKeyType';
 import type { OpenBalenaAuthProvider, OpenBalenaSession } from '../authProvider/openbalenaAuthProvider';
 import {
   addDeviceConnectionCredentials,
@@ -38,8 +38,12 @@ const LegacyDeviceConnect: React.FC<DeviceConnectProps> = ({ record: recordProp 
   const logsBgColor = logsPalette?.background ?? (theme.palette.mode === 'dark' ? '#0d1a26' : '#343434');
 
   const generateSshKeys = async (): Promise<{ publicKeySsh: string; privateKeySsh: string }> => {
-    const seed = randomBytes(32);
-    const { publicKey, privateKey } = ssh(seed, 'open-balena-remote');
+    // Fails closed on an invalid configured type rather than falling back to another algorithm.
+    const keyType = parseSshKeyType(
+      environment.REACT_APP_OPEN_BALENA_SSH_KEY_TYPE,
+      'REACT_APP_OPEN_BALENA_SSH_KEY_TYPE (from OPEN_BALENA_SSH_KEY_TYPE)',
+    );
+    const { publicKey, privateKey } = await generateSshKey(keyType, 'open-balena-remote');
     return { publicKeySsh: publicKey, privateKeySsh: privateKey };
   };
 

@@ -154,10 +154,13 @@ The Node HTTP server owns one `upgrade` handler. Only the documented remote WebS
 
 The key manager owns private-key material and public-key database records.
 
-The private key is exported in **OpenSSH private-key format**, using the existing `micro-key-producer/ssh.js` helper
-with a cryptographically random 32-byte seed. Generic Ed25519 PKCS#8 PEM is not supported by the deployed `ssh2` parser
-and must not be substituted. Regression tests parse the exported key with `ssh2`, verify its public half matches the
-registered key, and exercise signing and signature verification.
+The key algorithm is selected by `OPEN_BALENA_SSH_KEY_TYPE` (`ed25519` by default, or `ecdsa` for NIST P-256
+`ecdsa-sha2-nistp256`); invalid values fail closed at startup. The private key is exported in **OpenSSH private-key
+format**. Ed25519 keys use the existing `micro-key-producer/ssh.js` helper with a cryptographically random 32-byte seed;
+ECDSA keys use the bundled `ssh2` key generator. Generic Ed25519 PKCS#8 PEM is not supported by the deployed `ssh2`
+parser and must not be substituted. Regression tests parse the exported key with `ssh2`, verify its public half matches
+the registered key, exercise signing and signature verification, and authenticate shell and SFTP sessions with each
+algorithm against a pinned-host-key test server.
 
 Its cache key is the authenticated openBalena user ID. One key may support many simultaneous and sequential operations
 by that same user. It is never shared with another user.
@@ -217,7 +220,7 @@ sequenceDiagram
     U->>A: Recheck host OS access for UUID
     A-->>U: Authorized or denied
     alt First active SSH/SFTP operation for user
-        U->>U: Generate Ed25519 key in memory
+        U->>U: Generate configured key type in memory
         U->>DB: Insert public-key row owned by user
         DB-->>U: Key row ID
     end
@@ -832,6 +835,7 @@ code.
 | `OPEN_BALENA_TUNNEL_URL`                     |                none | HTTPS tunnel, or explicit HTTP CONNECT endpoint on a trusted private network |
 | `OPEN_BALENA_SSH_TARGET_PORT`                |             `22222` | Device SSH port requested through CONNECT                                    |
 | `OPEN_BALENA_SSH_KEY_IDLE_TTL_MS`            |            `600000` | Delay after the final operation before deleting a user's ephemeral key       |
+| `OPEN_BALENA_SSH_KEY_TYPE`                   |           `ed25519` | Ephemeral user-key algorithm (`ed25519` or `ecdsa`), also used by legacy mode |
 | `OPEN_BALENA_SSH_HOST_KEYS`                  |                none | Device/wildcard SHA-256 host-key pins                                        |
 | `OPEN_BALENA_SSH_ALLOW_UNVERIFIED_HOST_KEYS` |             `false` | Compatibility escape hatch for old/unmanaged device host keys                |
 | `OPEN_BALENA_REMOTE_ALLOWED_ORIGINS`         | ob-ui origin policy | Explicit additional browser origins for WSS                                  |

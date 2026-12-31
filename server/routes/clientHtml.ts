@@ -8,6 +8,7 @@ import {
   createAuthenticationRateKey,
   rejectInvalidAuthentication,
 } from '../middleware/authenticationRateLimit';
+import { parseSshKeyType, type SshKeyType } from '../../src/lib/sshKeyType';
 
 const clientEnvPlaceholder = '<!--OBUI_RUNTIME_ENV-->';
 const clientEnvKeys = [
@@ -24,6 +25,8 @@ interface ClientHtmlOptions {
   clientDir?: string;
   env?: Readonly<Record<string, string | undefined>>;
   remoteAccessEnabled?: boolean;
+  /** Validated OPEN_BALENA_SSH_KEY_TYPE; parsed from `env` when omitted. */
+  sshKeyType?: SshKeyType;
   maxRequests?: number;
   windowMs?: number;
 }
@@ -57,10 +60,13 @@ export const createClientHtmlRouter = ({
   clientDir = 'dist/client',
   env = process.env,
   remoteAccessEnabled = false,
+  sshKeyType,
   maxRequests = 600,
   windowMs = 5 * 60 * 1000,
 }: ClientHtmlOptions = {}): Router => {
   const router = Router();
+  // Validate when the router is created so a misconfiguration fails at startup, not on first page load.
+  const clientSshKeyType = sshKeyType ?? parseSshKeyType(env.OPEN_BALENA_SSH_KEY_TYPE);
   const indexPath = path.resolve(clientDir, 'index.html');
   const protect = rateLimit({
     windowMs,
@@ -87,6 +93,8 @@ export const createClientHtmlRouter = ({
       return acc;
     }, {});
     clientEnv.REACT_APP_OPEN_BALENA_BUILT_IN_REMOTE_ENABLED = remoteAccessEnabled ? 'true' : 'false';
+    // Only the validated enum is exposed, never the raw server environment value.
+    clientEnv.REACT_APP_OPEN_BALENA_SSH_KEY_TYPE = clientSshKeyType;
 
     const serializedEnv = serialize(clientEnv, { isJSON: true });
     const injection = `<script>window.__OBUI_ENV__ = Object.freeze(${serializedEnv});</script>`;
